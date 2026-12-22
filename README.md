@@ -1,0 +1,122 @@
+<div align="center">
+
+<img src="images/icon.png" width="112" alt="Icona di Bippo: un orologio appeso come un badge">
+
+# Bippo
+
+**Il promemoria per non dimenticare il badge.**
+
+App Android per chi a fine giornata chiude tutto, esce, e solo per strada si chiede: *ma ho timbrato?*
+
+</div>
+
+Bippo ti ricorda di timbrare soprattutto all'uscita, quando la testa è già a casa, ma anche all'ingresso. Intanto tiene il conto
+delle ore, in compagnia di una piccola mascotte a pixel che lavora quando lavori tu e poi si gode il tempo libero.
+
+Non sostituisce il badge e non parla con il sistema dell'azienda: è un promemoria personale.
+
+## Cosa fa
+
+- **Ti dice quando uscire.** Dall'entrata calcola l'ora di uscita, avvisa poco prima e insiste con garbo finché non rispondi.
+  Se serve si rimanda di 15 minuti, mezz'ora o un'ora.
+- **Se ne accorge se te ne vai.** Lasci la sede senza timbrare? Te lo chiede, e propone l'ora giusta.
+- **Ti avvisa all'arrivo.** Riconosce quando sei in sede e chiede se hai timbrato.
+- **Conosce lo smart working.** Se al mattino non risulta nessuna entrata, chiede se oggi lavori da casa.
+- **Rispetta ferie e permessi.** Legge ferie e PAR dal calendario del telefono e conosce i festivi italiani: in quei giorni non disturba.
+- **Conta le ore.** Totali di settimana e mese, saldo e contatore delle ore in più o da recuperare. Ogni giorno si può correggere.
+
+<div align="center">
+<img src="images/app.png" width="760" alt="La giornata in corso, la sera a lavoro finito e lo storico del mese">
+</div>
+
+## Il widget
+
+È il modo principale di usarla: si timbra dalla Home, senza aprire l'app. Mostra solo i tasti utili in quel momento, e quando
+non c'è niente da fare lascia il posto alla mascotte. Nasce 4×1 o 2×2 e si ridimensiona.
+
+<div align="center">
+<img src="images/widget.png" width="760" alt="Il widget durante il lavoro, all’ora di uscita, di notte e la sera">
+</div>
+
+## La mascotte
+
+Un pizzico di gioco per rendere più simpatica una cosa noiosa. Al lavoro mette il casco, all'uscita festeggia, poi passa a
+palla, caffè, libro, videogioco, disegno o musica, cambiando ogni 45 minuti. Alle dieci di sera va a dormire. Dietro di lei il cielo
+segue alba e tramonto.
+
+<div align="center">
+<img src="images/mascot.png" width="600" alt="Tutte le pose della mascotte">
+</div>
+
+Toccala e risponde con due saltelli. Ma se dorme, meglio lasciarla stare:
+
+<div align="center">
+<img src="images/annoyed.gif" width="320" alt="Svegliata di notte, la mascotte si infastidisce e si rimette a dormire">
+</div>
+
+È un gioco senza ansia: niente punti, niente serie da non interrompere, nessun premio per chi si ferma di più.
+
+## I tuoi dati
+
+Orari e posizione della sede restano sul telefono, e nel suo backup Google se è attivo. Non c'è un account, non c'è un server e non c'è
+pubblicità. L'arrivo in sede usa i servizi di posizione di Google. Ogni permesso è facoltativo: senza, manca solo la funzione che lo richiede.
+
+## Scaricarla
+
+È gratuita. Scarica il file APK dall'[ultima versione](https://github.com/davdifr/bippo/releases/latest) e aprilo sul telefono: la prima volta
+Android chiede di consentire l'installazione da questa origine. Serve Android 13 o successivo.
+
+Per ricevere gli aggiornamenti si può aggiungere questa pagina a [Obtainium](https://github.com/ImranR98/Obtainium). Le nuove versioni si
+installano sopra la vecchia e lo storico resta.
+
+## Compilarla
+
+Servono il JDK 17 e l'SDK di Android; Android Studio non è necessario.
+
+La chiave di firma non è nel repository. Se parti da zero, creane una tua:
+
+```bash
+mkdir -p signing && keytool -genkeypair -keystore signing/badgecheck.p12 -storetype PKCS12 -alias bippo -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Bippo"
+```
+
+e scrivi in `signing/signing.properties` l'alias e la password che hai scelto:
+
+```properties
+alias=bippo
+password=la-tua-password
+```
+
+Poi:
+
+```bash
+./gradlew :app:testDebugUnitTest :app:assembleRelease
+```
+
+```bash
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
+> [!IMPORTANT]
+> Conserva una copia della cartella `signing/`: senza quella chiave l'app non si può più aggiornare. E aggiorna sempre con
+> `install -r`, perché disinstallare cancella lo storico.
+
+## Com'è fatta
+
+Kotlin, Jetpack Compose, Glance per il widget, Room e DataStore per i dati. Il carattere è Mona Sans, con licenza
+[SIL Open Font](licenses/MonaSans-OFL.txt).
+
+| Cartella | Contenuto |
+|---|---|
+| `domain/` | Le regole della giornata, senza dipendere da schermate o widget. È la parte coperta dai test. |
+| `data/` | Database e impostazioni. `TimeClock` è l'unico punto di scrittura, e riallinea widget, notifiche e sveglia. |
+| `alerts/` | Notifiche e sveglia esatta, sempre ricalcolata dai dati salvati. |
+| `office/` | Il perimetro della sede. |
+| `widget/` | Il widget. In debug `GalleryActivity` ne mostra tutti gli stati. |
+| `ui/` | Le schermate. `Scene.kt` disegna il cielo e fa reagire la mascotte. |
+| `tools/` | `mascot.py` trasforma i disegni di `spritecook/` nelle immagini e nelle animazioni dell'app. |
+
+Il codice è in inglese, i testi dell'app in italiano. Tre cose da sapere prima di metterci mano:
+
+- L'identificativo resta `app.badgecheck`, il primo nome dell'app: cambiarlo farebbe perdere storico e widget a chi l'ha già installata.
+- Tabelle, colonne e chiavi delle impostazioni hanno ancora i nomi italiani della prima versione: così i dati già salvati restano leggibili.
+- Gli schemi in `app/schemas/` servono alle migrazioni del database e vanno conservati.

@@ -1,0 +1,90 @@
+package app.badgecheck.data
+
+import android.content.Context
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import app.badgecheck.domain.AppSettings
+import app.badgecheck.domain.Office
+import java.time.DayOfWeek
+import java.time.LocalDateTime
+import java.time.LocalTime
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+/** File and keys keep their original Italian names, so the settings already saved on phones stay readable. */
+private val Context.dataStore by preferencesDataStore("impostazioni")
+private val DURATION = intPreferencesKey("durata")
+private val HEADS_UP = booleanPreferencesKey("preavviso")
+private val LEAD_MINUTES = intPreferencesKey("anticipo")
+private val LATITUDE = doublePreferencesKey("latitudine")
+private val LONGITUDE = doublePreferencesKey("longitudine")
+private val RADIUS = intPreferencesKey("raggio")
+private val WORKING_DAYS = stringSetPreferencesKey("giorni")
+private val MORNING_QUESTION = booleanPreferencesKey("domanda_mattina")
+private val MORNING_TIME = stringPreferencesKey("ora_mattina")
+private val CALENDAR = longPreferencesKey("calendario")
+private val CALENDAR_KEY = stringPreferencesKey("calendario_chiave")
+private val ARRIVAL = stringPreferencesKey("arrivo_in_attesa")
+
+class SettingsStore(private val context: Context) {
+    val flow: Flow<AppSettings> = context.dataStore.data.map(::settings)
+
+    suspend fun read(): AppSettings = flow.first()
+
+    /** Reads and writes in one go, so two quick taps cannot overwrite each other. */
+    suspend fun edit(edit: (AppSettings) -> AppSettings): AppSettings {
+        val saved = context.dataStore.edit { preferences ->
+            val updatedSettings = edit(settings(preferences))
+            preferences[DURATION] = updatedSettings.duration
+            preferences[HEADS_UP] = updatedSettings.headsUp
+            preferences[LEAD_MINUTES] = updatedSettings.leadMinutes
+            preferences.put(LATITUDE, updatedSettings.office?.latitude)
+            preferences.put(LONGITUDE, updatedSettings.office?.longitude)
+            preferences[RADIUS] = updatedSettings.radius
+            preferences[WORKING_DAYS] = updatedSettings.workingDays.map { it.name }.toSet()
+            preferences[MORNING_QUESTION] = updatedSettings.morningQuestion
+            preferences[MORNING_TIME] = updatedSettings.morningTime.toString()
+            preferences.put(CALENDAR, updatedSettings.calendar)
+            preferences.put(CALENDAR_KEY, updatedSettings.calendarKey)
+        }
+        return settings(saved)
+    }
+
+    suspend fun readArrival(): LocalDateTime? =
+        context.dataStore.data.first()[ARRIVAL]?.let(LocalDateTime::parse)
+
+    suspend fun saveArrival(arrival: LocalDateTime?) {
+        context.dataStore.edit { it.put(ARRIVAL, arrival?.toString()) }
+    }
+}
+
+private fun settings(preferences: Preferences): AppSettings {
+    val defaults = AppSettings()
+    val latitude = preferences[LATITUDE]
+    val longitude = preferences[LONGITUDE]
+    return AppSettings(
+        duration = preferences[DURATION] ?: defaults.duration,
+        headsUp = preferences[HEADS_UP] ?: defaults.headsUp,
+        leadMinutes = preferences[LEAD_MINUTES] ?: defaults.leadMinutes,
+        office = if (latitude != null && longitude != null) Office(latitude, longitude) else null,
+        radius = preferences[RADIUS] ?: defaults.radius,
+        workingDays = preferences[WORKING_DAYS]?.map(DayOfWeek::valueOf)?.toSet() ?: defaults.workingDays,
+        morningQuestion = preferences[MORNING_QUESTION] ?: defaults.morningQuestion,
+        morningTime = preferences[MORNING_TIME]?.let(LocalTime::parse) ?: defaults.morningTime,
+        calendar = preferences[CALENDAR],
+        calendarKey = preferences[CALENDAR_KEY],
+    )
+}
+
+private fun <T> MutablePreferences.put(key: Preferences.Key<T>, value: T?) {
+    if (value == null) remove(key) else set(key, value)
+}

@@ -1,0 +1,110 @@
+package app.badgecheck.domain
+
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import kotlin.math.abs
+
+data class DayButton(val label: String, val action: BadgeAction)
+
+/** What the widget and the Today screen show: status, detail and only the actions useful right now. */
+data class DayView(
+    val title: String,
+    val detail: String?,
+    val buttons: List<DayButton>,
+    /** Short versions, for the widget when space is tight. */
+    val shortTitle: String = title,
+    val shortDetail: String? = detail,
+    /** Only while the day is open: the widget cares about when to leave, not about when you came in. */
+    val highlight: Highlight? = null,
+    /** It is time to leave. */
+    val alert: Boolean = false,
+    /** Clock-in and clock-out are both there: nothing left to do. */
+    val isClosed: Boolean = false,
+) {
+    /** Everything in one sentence, for screen readers. */
+    val description: String get() = "$title ${detail.orEmpty()}"
+}
+
+data class Highlight(val label: String, val time: String, val below: String, val shortBelow: String)
+
+private val START_BUTTONS = listOf(
+    DayButton("Entrata", BadgeAction.CLOCK_IN),
+    DayButton("Smart working", BadgeAction.REMOTE),
+)
+
+val SNOOZE_BUTTONS = listOf(
+    DayButton("+15", BadgeAction.SNOOZE_15),
+    DayButton("+30", BadgeAction.SNOOZE_30),
+    DayButton("+1h", BadgeAction.SNOOZE_60),
+)
+
+fun dayView(workday: Workday?, now: LocalDateTime): DayView {
+    if (workday == null) return DayView("Non timbrato", publicHoliday(now.toLocalDate()), START_BUTTONS)
+    val clockIn = workday.clockIn
+    if (clockIn == null) {
+        val absent = workday.mode == WorkMode.ABSENT
+        val title = if (absent) "Assente" else "Non timbrato"
+        val type = if (absent) absenceType(workday.note) else null
+        return DayView(
+            title = title,
+            detail = workday.note,
+            // No clocking on vacation or leave. Whoever works anyway edits the times, or answers the arrival alert.
+            buttons = if (type != null) emptyList() else START_BUTTONS,
+            shortTitle = if (type != null) "$title, $type" else title,
+            shortDetail = if (type != null) null else workday.note,
+        )
+    }
+
+    val clockOut = workday.clockOut
+    if (clockOut != null) {
+        return DayView(
+            title = "${clockIn.text()}–${clockOut.text()}",
+            detail = "Totale ${duration(workday.total!!)}" + workday.balance?.let { ", saldo ${balance(it)}" }.orEmpty(),
+            buttons = emptyList(),
+            shortDetail = duration(workday.total!!) + workday.balance?.let { " (${balance(it)})" }.orEmpty(),
+            isClosed = true,
+        )
+    }
+
+    val fromHome = workday.mode == WorkMode.REMOTE
+    val start = if (fromHome) "Da casa dalle ${clockIn.text()}" else "Entrato ${clockIn.text()}"
+    val end = (if (fromHome) "Fine " else "Uscita ") + workday.expectedEnd!!.toLocalTime().text()
+    if (workday.alertOngoing(now)) {
+        return DayView(
+            title = if (fromHome) "Hai finito di lavorare?" else "Timbra l’uscita",
+            detail = "$start, ${end.lowercase()}",
+            buttons = listOf(DayButton(if (fromHome) "Fine" else "Uscita", BadgeAction.CLOCK_OUT)) + SNOOZE_BUTTONS,
+            shortTitle = if (fromHome) "Finito?" else "Uscita?",
+            shortDetail = "Ore ${workday.expectedEnd!!.toLocalTime().text()}",
+            alert = true,
+        )
+    }
+    if (workday.needsConfirmation) {
+        return DayView("In sede dalle ${clockIn.text()}", end, listOf(DayButton("Entrata", BadgeAction.CLOCK_IN)), "In sede ${clockIn.text()}")
+    }
+    val snoozeMinutes = workday.snoozedUntil?.let { ", avviso ${it.toLocalTime().text()}" }.orEmpty()
+    val shortStart = if (fromHome) "Da casa ${clockIn.text()}" else start
+    val shortAlert = workday.snoozedUntil?.let { "Avviso ${it.toLocalTime().text()}" }
+    return DayView(
+        title = start,
+        detail = end + snoozeMinutes,
+        buttons = listOf(DayButton(if (fromHome) "Fine" else "Uscita", BadgeAction.CLOCK_OUT)),
+        shortTitle = shortStart,
+        shortDetail = shortAlert ?: end,
+        highlight = Highlight(
+            if (fromHome) "Fine" else "Uscita",
+            workday.expectedEnd!!.toLocalTime().text(),
+            start + snoozeMinutes,
+            shortAlert ?: shortStart,
+        ),
+    )
+}
+
+private val TIME = DateTimeFormatter.ofPattern("H:mm")
+
+fun LocalTime.text(): String = format(TIME)
+
+fun duration(minutes: Int): String = "%d:%02d".format(minutes / 60, minutes % 60)
+
+fun balance(minutes: Int): String = (if (minutes < 0) "-" else "+") + duration(abs(minutes))

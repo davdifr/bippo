@@ -1,0 +1,162 @@
+package app.badgecheck.ui
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.badgecheck.R
+import app.badgecheck.badgeApp
+import app.badgecheck.domain.Mood
+import app.badgecheck.domain.Workday
+import app.badgecheck.domain.mood
+import app.badgecheck.duringBackup
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+enum class Screen(val title: String, @param:DrawableRes val icon: Int) {
+    TODAY("Oggi", R.drawable.ic_today),
+    HISTORY("Storico", R.drawable.ic_history),
+    SETTINGS("Impostazioni", R.drawable.ic_settings),
+}
+
+class MainActivity : ComponentActivity() {
+    /** Screen requested by widget or notification, consumed on first composition. */
+    private var request by mutableStateOf<Screen?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (duringBackup) return finish()
+        if (savedInstanceState == null) read(intent)
+        enableEdgeToEdge()
+        setContent {
+            BippoTheme { App(request) { request = null } }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        read(intent)
+    }
+
+    private fun read(intent: Intent) {
+        val name = intent.getStringExtra(SCREEN)
+        request = Screen.entries.find { it.name == name }
+    }
+
+    companion object {
+        const val SCREEN = "screen"
+    }
+}
+
+@Composable
+private fun App(request: Screen?, onOpened: () -> Unit) {
+    var screen by rememberSaveable { mutableStateOf(Screen.TODAY) }
+    // The day being edited covers the screen it was opened from.
+    var day by rememberSaveable { mutableStateOf<LocalDate?>(null) }
+    val context = LocalContext.current
+    var guide by rememberSaveable { mutableStateOf(!context.guideSeen()) }
+    fun closeGuide() {
+        context.markGuideSeen()
+        guide = false
+    }
+    if (request != null) {
+        LaunchedEffect(request) {
+            screen = request
+            day = null
+            onOpened()
+        }
+    }
+    BackHandler(day == null && screen != Screen.TODAY) { screen = Screen.TODAY }
+    BackHandler(day != null) { day = null }
+    BackHandler(guide) { closeGuide() }
+
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                Screen.entries.forEach { item ->
+                    NavigationBarItem(
+                        selected = item == screen,
+                        onClick = { screen = item; day = null; if (guide) closeGuide() },
+                        icon = { Icon(painterResource(item.icon), contentDescription = null) },
+                        label = {
+                            // Beyond 17dp "Impostazioni" does not fit in its third of the screen.
+                            val fontSize = with(LocalDensity.current) { minOf(13.sp.toDp(), 17.dp).toSp() }
+                            Text(item.title, maxLines = 1, softWrap = false, fontSize = fontSize)
+                        },
+                        colors = NavigationBarItemDefaults.colors(
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
+                    )
+                }
+            }
+        },
+    ) { insets ->
+        val direction = LocalLayoutDirection.current
+        // No inset at the top: the sky reaches under the status bar.
+        val margins = PaddingValues(insets.calculateStartPadding(direction), 0.dp, insets.calculateEndPadding(direction), insets.calculateBottomPadding())
+        Column {
+            val opened = day
+            val onToday = !guide && opened == null && screen == Screen.TODAY
+            val time = currentTime()
+            val mood = currentMood(time)
+            // On a short screen, such as a phone held sideways, the mascot would steal room from the buttons.
+            val short = LocalWindowInfo.current.containerDpSize.height < 480.dp
+            Scene(mood, time, withMascot = onToday && !short, short, TODAY_COLUMN)
+            Column(Modifier.weight(1f).padding(margins).consumeWindowInsets(insets)) {
+                when {
+                    guide -> GuideScreen(onClose = ::closeGuide)
+                    opened != null -> DayScreen(opened, onClose = { day = null })
+                    screen == Screen.TODAY -> TodayScreen(mood, time, onEditDay = { day = it }, onGuide = { guide = true })
+                    screen == Screen.HISTORY -> HistoryScreen(onDay = { day = it })
+                    else -> SettingsScreen(onGuide = { guide = true })
+                }
+            }
+        }
+    }
+}
+
+/** Same as in the widget; null until the day has been read, so the wrong mascot does not flash by. */
+@Composable
+private fun currentMood(time: LocalDateTime): Mood? {
+    val app = LocalContext.current.badgeApp
+    val today = time.toLocalDate()
+    val prefs by app.settings.flow.collectAsStateWithLifecycle(null)
+    val workday by produceState<Pair<LocalDate, Workday?>?>(null, today) {
+        app.timeClock.observe(today).collect { value = today to it }
+    }
+    val loaded = workday?.takeIf { it.first == today } ?: return null
+    return prefs?.let { mood(loaded.second, time, it) }
+}

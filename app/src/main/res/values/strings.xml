@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Bippo</string>
+    <string name="widget_name_square">Bippo 2×2</string>
+    <string name="widget_name_row">Bippo 4×1</string>
+    <string name="widget_description">Quadrato: stato e tasti uno sotto l’altro</string>
+    <string name="widget_description_row">Una riga: stato a sinistra, tasti a destra</string>
+</resources>

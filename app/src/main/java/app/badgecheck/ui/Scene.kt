@@ -1,0 +1,379 @@
+package app.badgecheck.ui
+
+import android.graphics.drawable.AnimationDrawable
+import android.graphics.drawable.BitmapDrawable
+import android.widget.ImageView
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import app.badgecheck.R
+import app.badgecheck.animationsEnabled
+import app.badgecheck.domain.Mood
+import app.badgecheck.domain.isDark
+import app.badgecheck.widget.MASCOT_HEIGHT
+import app.badgecheck.widget.MASCOT_WIDTH
+import java.time.LocalDateTime
+import kotlin.math.ceil
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** One pixel of the artwork; on the unfolded screen the scene with the mascot grows. */
+private val PIXEL = 6.dp
+private val LARGE_PIXEL = 10.dp
+
+/** The confetti: how many, over how many steps the shower runs out, and the colours of the mascot's objects. */
+private const val CONFETTI = 48
+private const val FALL_STEPS = 70
+private val CONFETTI_COLORS = listOf(Palette.sun, Color(0xFFF0563A), Color(0xFF3F7CF0), Color(0xFF3F9F4F))
+
+/** Rows of sky: with the mascot, and on the screens where it is only a frame. */
+private const val TALL_SKY = 17
+private const val SHORT_SKY = 5
+private const val GROUND_ROWS = 2
+private const val FADE_ROWS = 3
+
+/** Columns between one cloud and the next, and groups of stars that dim in turn. */
+private const val CLOUD_SPACING = 25
+private const val STAR_GROUPS = 11
+
+/** The time, minute after minute, while the screen is visible. */
+@Composable
+fun currentTime(): LocalDateTime {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val time by produceState(LocalDateTime.now(), lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                value = LocalDateTime.now()
+                delay(60_000L - System.currentTimeMillis() % 60_000L)
+            }
+        }
+    }
+    return time
+}
+
+/** The widget's sky, at the top of every screen and up under the status bar. The mascot stands above the content, at most [column] wide. */
+@Composable
+fun Scene(mood: Mood?, time: LocalDateTime, withMascot: Boolean, short: Boolean, column: Dp) {
+    val night = isDark(time)
+    val darkTheme = isSystemInDarkTheme()
+    val window = LocalActivity.current?.window
+    val view = LocalView.current
+    SideEffect {
+        window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = !night && !darkTheme }
+    }
+    val density = LocalDensity.current
+    val space = LocalWindowInfo.current.containerDpSize
+    val large = withMascot && space.width >= TWO_COLUMNS && space.height >= 700.dp
+    val pixel = with(density) { (if (large) LARGE_PIXEL else PIXEL).toPx().roundToInt() }
+    val rows = if (withMascot) TALL_SKY + GROUND_ROWS else if (short) 0 else SHORT_SKY
+    val topInset = WindowInsets.statusBars.getTop(density)
+    val background = colorResource(if (night) R.color.sky_evening_background else R.color.sky_day_background)
+    val ground = colorResource(if (night) R.color.sky_evening_ground else R.color.sky_day_ground)
+    val stars = colorResource(R.color.sky_stars)
+    val celestialBody = ImageBitmap.imageResource(if (night) R.drawable.sky_piece_moon else R.drawable.sky_piece_sun)
+    val shootingStar = ImageBitmap.imageResource(R.drawable.sky_piece_shooting_star)
+    val motion = skyMotion(night)
+    val fallStep = confettiFall(mood == Mood.PARTY)
+    val clouds = listOf(ImageBitmap.imageResource(R.drawable.sky_piece_cloud), ImageBitmap.imageResource(R.drawable.sky_piece_big_cloud))
+    BoxWithConstraints(Modifier.fillMaxWidth().height(with(density) { (topInset + (rows + FADE_ROWS) * pixel).toDp() })) {
+        val columns = ceil(constraints.maxWidth / pixel.toFloat()).toInt()
+        val usedColumns = with(density) { minOf(columns, column.roundToPx() / pixel) }
+        val left = (columns - usedColumns) / 2
+        val mascot = IntOffset(left + usedColumns - MASCOT_WIDTH - 4, TALL_SKY + 1 - MASCOT_HEIGHT)
+        Box(
+            Modifier.fillMaxWidth().height(maxHeight).drawBehind {
+                val grid = PixelGrid(this, pixel, topInset)
+                val groundRow = if (withMascot) TALL_SKY else rows
+                drawRect(background, size = Size(size.width, (topInset + groundRow * pixel).toFloat()))
+                if (withMascot) drawRect(ground, Offset(0f, (topInset + groundRow * pixel).toFloat()), Size(size.width, (GROUND_ROWS * pixel).toFloat()))
+                grid.fade(if (withMascot) ground else background, rows, columns)
+                val obstacles = buildList {
+                    if (withMascot) {
+                        add(IntRect(mascot, IntSize(MASCOT_WIDTH, MASCOT_HEIGHT)))
+                        val position = IntOffset(left + 4, if (night) 2 else 3)
+                        add(IntRect(position, IntSize(celestialBody.width, celestialBody.height)))
+                        grid.draw(celestialBody, position)
+                    }
+                }
+                if (night) {
+                    grid.stars(stars, columns, groundRow, obstacles, motion.dimmedGroup)
+                    if (motion.shootingStarStep >= 0) {
+                        val position = IntOffset(columns / 3 + motion.shootingStarStep * 2, 1 + motion.shootingStarStep)
+                        if (position.y < groundRow - 2) grid.draw(shootingStar, position)
+                    }
+                } else {
+                    // The sky repeats every two clouds: that is where it can start over unnoticed.
+                    val steps = motion.step % (2 * CLOUD_SPACING)
+                    for (n in -2 - (left + 2 * CLOUD_SPACING) / CLOUD_SPACING..columns / CLOUD_SPACING + 1) {
+                        val cloud = clouds[if (withMascot) Math.floorMod(n, 2) else 0]
+                        val position = IntOffset(left + 14 + steps + n * CLOUD_SPACING, if (!withMascot) Math.floorMod(n, 2) * 2 - 1 else if (n % 2 == 0) 1 else -3)
+                        // Above the mascot's head: lower down, behind the tail, they would look like a smudge.
+                        grid.draw(cloud, position)
+                    }
+                }
+                if (withMascot && fallStep >= 0) grid.confetti(fallStep, columns, groundRow)
+            },
+        )
+        if (withMascot && mood != null) {
+            Mascot(
+                mood,
+                pixel,
+                Modifier
+                    .offset { IntOffset(mascot.x * pixel, topInset + mascot.y * pixel) }
+                    .size(with(density) { (MASCOT_WIDTH * pixel).toDp() }, with(density) { (MASCOT_HEIGHT * pixel).toDp() }),
+            )
+        }
+    }
+}
+
+/** [step] moves the clouds, [dimmedGroup] is the group of dimmed stars, [shootingStarStep] the position of the shooting star; -1 means none. */
+private class SkyMotion {
+    var step by mutableIntStateOf(0)
+    var dimmedGroup by mutableIntStateOf(-1)
+    var shootingStarStep by mutableIntStateOf(-1)
+}
+
+/** Moves only while the screen is visible, and never when animations are turned off system-wide. */
+@Composable
+private fun skyMotion(night: Boolean): SkyMotion {
+    val motion = remember { SkyMotion() }
+    val viewContext = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(night, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            motion.dimmedGroup = -1
+            motion.shootingStarStep = -1
+            if (!viewContext.animationsEnabled) return@repeatOnLifecycle
+            var round = 0
+            while (true) {
+                delay(1_500)
+                if (!night) {
+                    motion.step++
+                    continue
+                }
+                motion.dimmedGroup = (motion.dimmedGroup.coerceAtLeast(0) + 1 + (0 until STAR_GROUPS - 1).random()) % STAR_GROUPS
+                delay(450)
+                motion.dimmedGroup = -1
+                if (round++ % 6 == 1) {
+                    for (pixel in 0..9) {
+                        motion.shootingStarStep = pixel
+                        delay(70)
+                    }
+                    motion.shootingStarStep = -1
+                }
+            }
+        }
+    }
+    return motion
+}
+
+/** The step of the confetti shower once the party starts; -1 when nothing is falling. */
+@Composable
+private fun confettiFall(party: Boolean): Int {
+    var step by remember { mutableIntStateOf(-1) }
+    val viewContext = LocalContext.current
+    LaunchedEffect(party) {
+        if (party && viewContext.animationsEnabled) {
+            for (n in 0..FALL_STEPS) {
+                step = n
+                delay(80)
+            }
+        }
+        step = -1
+    }
+    return step
+}
+
+/** Draws in whole pixels, starting from the status bar. */
+private class PixelGrid(private val canvas: DrawScope, private val pixel: Int, private val topInset: Int) {
+    fun plot(color: Color, x: Int, y: Int) =
+        canvas.drawRect(color, Offset((x * pixel).toFloat(), (topInset + y * pixel).toFloat()), Size(pixel.toFloat(), pixel.toFloat()))
+
+    fun draw(image: ImageBitmap, position: IntOffset) = canvas.drawImage(
+        image,
+        dstOffset = IntOffset(position.x * pixel, topInset + position.y * pixel),
+        dstSize = IntSize(image.width * pixel, image.height * pixel),
+        filterQuality = FilterQuality.None,
+    )
+
+    /** They sway as they fall and rest on the ground for a moment. */
+    fun confetti(step: Int, columns: Int, groundRow: Int) {
+        for (n in 0 until CONFETTI) {
+            val y = minOf(step - n * 7 % 32 - 4, groundRow - 1 + n % 2)
+            val x = (n * 37 + 11) % columns + if (y < groundRow - 1) (step + n) / 3 % 2 else 0
+            if (y >= -4) plot(CONFETTI_COLORS[n % CONFETTI_COLORS.size], x, y)
+        }
+    }
+
+    /** The same dithering that separates the sky from the text in the widget. */
+    fun fade(color: Color, row: Int, columns: Int) {
+        for (x in 0 until columns) {
+            if (x % 4 != 1) plot(color, x, row)
+            if (x % 2 == 0) plot(color, x, row + 1)
+            if (x % 4 == 3) plot(color, x, row + 2)
+        }
+    }
+
+    /** One per cell, scattered but always the same, never touching moon and mascot nor under the system clock. */
+    fun stars(color: Color, columns: Int, groundRow: Int, obstacles: List<IntRect>, dimmedGroup: Int) {
+        for (a in 0..columns / 9) {
+            for (b in 0..groundRow / 6) {
+                val pseudoRandom = Math.floorMod((a * a + 3) * (b * 29 + 17) + a * 23, 54)
+                val (x, y) = a * 9 + pseudoRandom % 9 to b * 6 + pseudoRandom / 9
+                if (Math.floorMod(a * 5 + b * 3, STAR_GROUPS) != dimmedGroup && y < groundRow - 1 && obstacles.none { it.inflate(1).contains(IntOffset(x, y)) }) plot(color, x, y)
+            }
+        }
+    }
+}
+
+private fun IntRect.inflate(by: Int) = IntRect(left - by, top - by, right + by, bottom + by)
+
+/** Animated, still, and the face it makes when tapped. */
+private class MascotArt(val animated: Int, val still: Int, val happy: Int)
+
+private val Mood.art: MascotArt
+    get() = when (this) {
+        Mood.GREETING -> MascotArt(R.drawable.mascot_greeting, R.drawable.mascot_greeting_still, R.drawable.mascot_greeting_2)
+        Mood.WORK -> MascotArt(R.drawable.mascot_work, R.drawable.mascot_work_still, R.drawable.mascot_work_0)
+        Mood.PARTY -> MascotArt(R.drawable.mascot_party, R.drawable.mascot_party_still, R.drawable.mascot_party_0)
+        Mood.BALL -> MascotArt(R.drawable.mascot_ball, R.drawable.mascot_ball_still, R.drawable.mascot_ball_2)
+        Mood.COFFEE -> MascotArt(R.drawable.mascot_coffee, R.drawable.mascot_coffee_still, R.drawable.mascot_coffee_2)
+        Mood.GAME -> MascotArt(R.drawable.mascot_game, R.drawable.mascot_game_still, R.drawable.mascot_game_5)
+        Mood.DRAWING -> MascotArt(R.drawable.mascot_drawing, R.drawable.mascot_drawing_still, R.drawable.mascot_drawing_5)
+        Mood.BOOK -> MascotArt(R.drawable.mascot_book, R.drawable.mascot_book_still, R.drawable.mascot_book_4)
+        Mood.HEADPHONES -> MascotArt(R.drawable.mascot_headphones, R.drawable.mascot_headphones_still, R.drawable.mascot_headphones_3)
+        Mood.NIGHT -> MascotArt(R.drawable.mascot_sleep, R.drawable.mascot_sleep_still, R.drawable.mascot_annoyed_1)
+    }
+
+/** Two hops: how many pixels up, and for how many milliseconds. */
+private val HOPS = listOf(1 to 60, 2 to 60, 3 to 120, 2 to 60, 1 to 60, 0 to 140)
+
+private class Pose(val drawing: Int, val duration: Long, val side: Int = 0)
+
+/** A sleeper does not want to be bothered: a dirty look, a shake, the pulsing anger mark, and back to sleep. */
+private val ANNOYANCE = buildList {
+    add(Pose(R.drawable.mascot_annoyed_0, 500))
+    for (side in listOf(-1, 1, -1, 1)) add(Pose(R.drawable.mascot_annoyed_1, 70, side))
+    repeat(3) {
+        add(Pose(R.drawable.mascot_annoyed_1, 300))
+        add(Pose(R.drawable.mascot_annoyed_2, 220))
+    }
+    add(Pose(R.drawable.mascot_annoyed_0, 700))
+}
+
+/** The same animations as the widget, still when they are turned off system-wide. It reacts when tapped. */
+@Composable
+private fun Mascot(mood: Mood, pixel: Int, modifier: Modifier) {
+    key(mood) {
+        val art = mood.art
+        val animations = LocalContext.current.animationsEnabled
+        val normalImage = if (animations) art.animated else art.still
+        var shownImage by remember { mutableIntStateOf(normalImage) }
+        var lift by remember { mutableIntStateOf(0) }
+        var shift by remember { mutableIntStateOf(0) }
+        var reaction by remember { mutableStateOf<Job?>(null) }
+        val scope = rememberCoroutineScope()
+        val haptics = LocalHapticFeedback.current
+
+        suspend fun react() {
+            when {
+                mood == Mood.NIGHT && animations -> for (pose in ANNOYANCE) {
+                    shownImage = pose.drawing
+                    shift = pose.side
+                    delay(pose.duration)
+                }
+                else -> {
+                    shownImage = art.happy
+                    if (animations) {
+                        repeat(2) {
+                            for ((pixels, duration) in HOPS) {
+                                lift = pixels
+                                delay(duration.toLong())
+                            }
+                        }
+                    }
+                    delay(600)
+                }
+            }
+            shownImage = normalImage
+        }
+
+        AndroidView(
+            { viewContext ->
+                ImageView(viewContext).apply {
+                    scaleType = ImageView.ScaleType.FIT_XY
+                    importantForAccessibility = ImageView.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }
+            },
+            modifier
+                .offset { IntOffset(shift * pixel, -lift * pixel) }
+                .semantics { contentDescription = "Mascotte" }
+                .clickable(interactionSource = null, indication = null, onClickLabel = "Stuzzicala") {
+                    if (reaction?.isActive != true) {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        reaction = scope.launch { react() }
+                    }
+                },
+        ) { view ->
+            // Reloaded only when it changes: otherwise the animation would restart at every hop.
+            if (view.tag != shownImage) {
+                view.tag = shownImage
+                view.setImageResource(shownImage)
+                when (val drawing = view.drawable) {
+                    is AnimationDrawable -> drawing.start()
+                    // Single poses do not declare on their own that their pixels must stay crisp.
+                    is BitmapDrawable -> drawing.isFilterBitmap = false
+                }
+            }
+        }
+    }
+}

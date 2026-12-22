@@ -1,0 +1,163 @@
+package app.badgecheck.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.badgecheck.badgeApp
+import app.badgecheck.domain.AppSettings
+import app.badgecheck.domain.duration
+import app.badgecheck.domain.text
+import java.time.DayOfWeek
+import java.time.LocalTime
+import java.time.format.TextStyle
+import java.util.Locale
+import kotlinx.coroutines.launch
+
+@Composable
+fun SettingsScreen(onGuide: () -> Unit) {
+    val app = LocalContext.current.badgeApp
+    val loadedSettings by app.settings.flow.collectAsStateWithLifecycle(null)
+    fun updateSettings(edit: (AppSettings) -> AppSettings) {
+        app.scope.launch { app.timeClock.updateSettings(edit) }
+    }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp, 12.dp, 24.dp, 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        BoxWithConstraints(Modifier.widthIn(max = TODAY_COLUMN - 48.dp).fillMaxWidth(), Alignment.TopCenter) {
+            val sideBySide = maxWidth >= TWO_COLUMNS - 48.dp
+            Column(if (sideBySide) Modifier else Modifier.widthIn(max = 480.dp), Arrangement.spacedBy(16.dp)) {
+                Text("Impostazioni", Modifier.fillMaxWidth(), style = MaterialTheme.typography.displaySmall)
+                loadedSettings?.let { Sections(it, sideBySide, ::updateSettings) }
+                SecondaryButton("Controlla i permessi", Modifier.fillMaxWidth(), onClick = onGuide)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Sections(prefs: AppSettings, sideBySide: Boolean, onUpdate: ((AppSettings) -> AppSettings) -> Unit) {
+    if (sideBySide) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f), Arrangement.spacedBy(16.dp)) { ScheduleSection(prefs, onUpdate) }
+            Column(Modifier.weight(1f), Arrangement.spacedBy(16.dp)) { PlacesSection(prefs, onUpdate) }
+        }
+    } else {
+        ScheduleSection(prefs, onUpdate)
+        PlacesSection(prefs, onUpdate)
+    }
+}
+
+/** Where the app learns on its own that you have arrived or are on vacation. */
+@Composable
+private fun PlacesSection(prefs: AppSettings, onUpdate: ((AppSettings) -> AppSettings) -> Unit) {
+    SectionCard { OfficeSection(prefs, onUpdate) }
+    SectionCard {
+        CalendarSection(prefs) { selected -> onUpdate { it.copy(calendar = selected?.id, calendarKey = selected?.key) } }
+    }
+}
+
+@Composable
+private fun ScheduleSection(prefs: AppSettings, onUpdate: ((AppSettings) -> AppSettings) -> Unit) {
+    SectionCard {
+        Stepper(
+            "Durata della giornata", "Pausa inclusa. Vale dalla prossima entrata.",
+            duration(prefs.duration), prefs.duration, 60..720,
+        ) { updated -> onUpdate { it.copy(duration = updated) } }
+        Column {
+            Text("Giorni lavorativi", style = MaterialTheme.typography.titleMedium)
+            Text("I festivi nazionali sono già esclusi.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DayOfWeek.entries.forEach { day ->
+                    FilterChip(
+                        selected = day in prefs.workingDays,
+                        onClick = {
+                            onUpdate { it.copy(workingDays = if (day in it.workingDays) it.workingDays - day else it.workingDays + day) }
+                        },
+                        label = { Text(day.getDisplayName(TextStyle.SHORT, Locale.ITALIAN)) },
+                        shape = CircleShape,
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+    SectionCard {
+        SwitchRow("Preavviso di uscita", prefs.headsUp) { active -> onUpdate { it.copy(headsUp = active) } }
+        if (prefs.headsUp) {
+            Stepper(
+                "Anticipo del preavviso", "Prima dell’uscita prevista.",
+                "${prefs.leadMinutes} min", prefs.leadMinutes, 5..60,
+            ) { newValue -> onUpdate { it.copy(leadMinutes = newValue) } }
+        }
+        SwitchRow("Domanda “Oggi lavori da casa?”", prefs.morningQuestion) { active ->
+            onUpdate { it.copy(morningQuestion = active) }
+        }
+        if (prefs.morningQuestion) {
+            Stepper(
+                "Ora della domanda", "Solo se non risulta nessuna entrata.",
+                prefs.morningTime.text(), prefs.morningTime.toSecondOfDay() / 60, 300..840,
+            ) { minutes -> onUpdate { it.copy(morningTime = LocalTime.ofSecondOfDay(minutes * 60L)) } }
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, active: Boolean, onUpdate: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(active, role = Role.Switch, onValueChange = onUpdate),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Switch(active, onCheckedChange = null)
+    }
+}
+
+/** A value adjustable in fixed steps. */
+@Composable
+internal fun Stepper(
+    title: String,
+    note: String,
+    text: String,
+    value: Int,
+    limits: IntRange,
+    step: Int = 5,
+    onUpdate: (Int) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(note, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            RoundButton("−", "Riduci: $title", active = value - step >= limits.first) { onUpdate(value - step) }
+            Text(text, style = MaterialTheme.typography.titleLarge)
+            RoundButton("+", "Aumenta: $title", active = value + step <= limits.last) { onUpdate(value + step) }
+        }
+    }
+}

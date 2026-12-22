@@ -1,0 +1,77 @@
+[
+  {
+    "asset_id": "620f48bc-04ee-4cf4-9856-ee1e3a604789",
+    "sha12": "34e7cecc0866",
+    "label": "greeting.png"
+  },
+  {
+    "asset_id": "374f705f-c5ee-4f35-9149-a29af0ffeed6",
+    "sha12": "9b40b4cf6013",
+    "label": "work.png"
+  },
+  {
+    "asset_id": "6836ec1f-6ab7-49e4-bda0-9a61d5e1f488",
+    "sha12": "be1782424234",
+    "label": "ball.png"
+  },
+  {
+    "asset_id": "50d2f99b-d9b5-43d0-a726-8dd5dc007933",
+    "sha12": "24da6e60921d",
+    "label": "night.png"
+  },
+  {
+    "asset_id": "078cfbbc-99e8-4c78-8bde-c1a98e0d9281",
+    "sha12": "d0053d6b3408",
+    "label": "sky/sun.png"
+  },
+  {
+    "asset_id": "8aaa739e-0268-475f-8918-c9c5145c4de1",
+    "sha12": "185d95d6e475",
+    "label": "sky/moon.png"
+  },
+  {
+    "asset_id": "840ed989-3c47-4644-8cac-6cb6d9cfc542",
+    "sha12": "2c21d745af38",
+    "label": "sky/clouds.png"
+  },
+  {
+    "asset_id": "1ed39cab-6a62-4ead-bd4b-16a7327ecf72",
+    "sha12": "867422c13013",
+    "label": "book.png"
+  },
+  {
+    "asset_id": "1eb0eb19-7dad-4e31-8e25-b1d575a5c802",
+    "sha12": "6a3607ef6be5",
+    "label": "headphones.png"
+  },
+  {
+    "asset_id": "0eb4d671-2331-4da3-b0a3-666979c8e60e",
+    "sha12": "7c8be9c60258",
+    "label": "coffee.png"
+  },
+  {
+    "asset_id": "a5217f00-f6df-4c8f-b672-fb135601e545",
+    "sha12": "9a208dcbd3d5",
+    "label": "game.png"
+  },
+  {
+    "asset_id": "631ec713-3c94-4082-91d2-b680596165cb",
+    "sha12": "aa8745e36315",
+    "label": "drawing.png"
+  },
+  {
+    "asset_id": "8d19873a-67ac-47b5-a025-b122829efcd8",
+    "sha12": "b3af1ec55abc",
+    "label": "icon.png"
+  },
+  {
+    "asset_id": "5652bdc1-3488-4f16-a605-0f01adeddc5e",
+    "sha12": "8ad4bd669122",
+    "label": "party.png"
+  },
+  {
+    "asset_id": "934eef1f-6b94-456f-9004-0e8c12222751",
+    "sha12": "78201804c7e8",
+    "label": "annoyed.png"
+  }
+]

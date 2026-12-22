@@ -1,0 +1,397 @@
+#!/usr/bin/env python3
+"""Brings the widget's animated mascot into the app, with the sky behind it: few, large, flat-coloured pixels.
+
+The artwork is SpriteCook's frame sheets in spritecook/, already at one pixel per cell. Here they are cut on the grid and
+reduced to the app's colours: nothing is resized and nothing is redrawn. Sun, cloud and moon are cut from the scenes in
+spritecook/sky/; sky, grass and stars are flat colours and single pixels, arranged around the mascot. Only one piece of sky moves at a time.
+
+Usage: python3 tools/mascot.py               writes PNGs and layouts to app/src/main/res
+       python3 tools/mascot.py previews DIR  writes a sheet and one animation per state to DIR
+"""
+import struct
+import sys
+import zlib
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+WIDTH, HEIGHT = 19, 14  # pixels of the grid, the same as in BadgeWidget.kt
+# C body, K eyes, Y yellow, N laptop, H white, R anger.
+LIGHT = dict(C='a797f2', K='1b1838', Y='ffc845', N='5d6080', H='f3efff', R='f0563a')
+DARK = LIGHT | dict(C='b5a7f7', N='7d80a3', R='ff6f52')
+# In SpriteCook's artwork every accessory is yellow: these three get their own colour, for light and dark theme.
+# Pink is not used: in the app it means clock-out.
+ACCESSORIES = dict(ball=('f0563a', 'ff6f52'), book=('2f62c9', '3f7cf0'), game=('3f9f4f', '5cc26c'))
+
+# The good frames of each sheet: poses are numbered in this order.
+SHEETS = dict(greeting=(0, 2, 3, 5), work=(0, 1, 3), ball=(0, 1, 2, 4), book=(0, 1, 2, 3, 6),
+             coffee=(0, 6, 2), game=(0, 1, 4, 5, 6, 7), drawing=(0, 1, 3, 5, 7, 4), headphones=(0, 4, 2, 6), party=(0,), night=(0, 1, 3), sleep=(0, 1, 3), annoyed=(0,))
+# Sheets where the mascot ends up higher than it should: its feet are brought back to the ground.
+GROUNDED = {'game', 'party', 'annoyed'}
+# Empty columns on the left of the sheet: still artwork has none.
+MARGIN = dict(party=0, annoyed=0)
+# Under the sky the moon is already there: whoever sleeps there loses its own.
+SOURCE = dict(sleep='night')
+# Each state: pose and milliseconds, in order. The Home screen only wakes up when the pose changes: pauses are free.
+STATES = dict(
+    greeting='0:2200 1:200 0:200 1:200 0:1800 2:200 0:1600 3:500',
+    work='0:900 1:220 0:220 1:220 0:220 1:700 0:1800 2:500',
+    ball='0:1500 1:140 2:300 3:140 0:200 1:140 2:300 3:140 0:2600',
+    book='0:2600 1:180 2:220 3:2400 4:220 3:1800',
+    headphones='0:420 1:160 2:260 1:160 0:420 1:160 2:260 1:160 0:420 3:1100',
+    coffee='0:2400 1:160 2:1500 1:160 0:2200 1:160 2:1200 1:160',
+    game='0:700 1:400 3:400 4:400 1:400 3:400 5:300 0:600 1:400 4:400 0:1400 2:260 1:900',
+    drawing='0:1300 1:500 2:700 5:220 2:600 3:500 4:2800 0:300',
+    party='0:260 1:70 2:150 1:70 0:200 1:70 2:150 1:70 0:900',
+    night='0:1600 1:1600 0:1600 1:1200 2:500',
+    sleep='0:1600 1:1600 0:1600 1:1200 2:500',
+)
+# The pose shown to whoever turned animations off.
+STILL = dict.fromkeys(STATES, 0)
+
+# The sky of the 4×1: three widths, depending on how many buttons there are. It is taller than the widget, which shows its lower part.
+SKIES = dict(day='ball coffee book game drawing headphones greeting work', evening='party coffee book game drawing headphones greeting work', night='sleep')
+WIDTHS = (26, 33, 48)
+SKY_HEIGHT, VISIBLE = 36, 18
+FADE = 3  # columns on the left where the sky fades: nothing moves there
+# Milliseconds for each pixel the cloud moves: any faster would be extra work for the Home screen.
+CLOUD_STEP = 1500
+# Where the mascot stands: free columns on the right, rows of ground under its feet.
+RIGHT, BELOW = 2, 1
+# Background, ground, sun or moon, cloud or stars: light and dark theme.
+SKY_TINTS = dict(
+    day=(('d3eafb', 'b5dc9f', 'ffc845', 'ffffff'), ('203a63', '35604a', 'ffc845', '6f88b5')),
+    evening=(('262a55', '3a3e70', 'ffe08a', 'cfd3f5'), ('1a1d42', '2b2f5c', 'ffe08a', 'b9bde6')),
+)
+SKY_TINTS['night'] = SKY_TINTS['evening']
+
+
+def read_png(path):
+    """Pixel rows of an 8-bit RGB or RGBA PNG, not interlaced."""
+    data = path.read_bytes()
+    width, height, depth, kind, _, _, interlace = struct.unpack('>IIBBBBB', data[16:29])
+    assert depth == 8 and kind in (2, 6) and interlace == 0, path
+    channels = 3 if kind == 2 else 4
+    i, compressed = 8, b''
+    while i < len(data):
+        length, = struct.unpack('>I', data[i:i + 4])
+        if data[i + 4:i + 8] == b'IDAT':
+            compressed += data[i + 8:i + 8 + length]
+        i += length + 12
+    raw, step = zlib.decompress(compressed), width * channels
+    above, result = bytearray(step), []
+    for y in range(height):
+        filter_type, row = raw[y * (step + 1)], bytearray(raw[y * (step + 1) + 1:(y + 1) * (step + 1)])
+        for x in range(step):
+            a, b, c = row[x - channels] if x >= channels else 0, above[x], above[x - channels] if x >= channels else 0
+            estimate = a + b - c
+            paeth = min((a, b, c), key=lambda v: abs(estimate - v))
+            row[x] = (row[x] + (0, a, b, (a + b) // 2, paeth)[filter_type]) % 256
+        result.append([tuple(row[x:x + channels]) for x in range(0, step, channels)])
+        above = row
+    return result
+
+
+def frame(sheet, n, ball=False, grounded=False, margin=2, eyes=True, anger=False):
+    """One frame on the grid, feet at the bottom, reduced to the app's colours."""
+    side = len(sheet)
+    # Red is only for the anger mark: elsewhere it would steal the shaded pixels of the yellow.
+    tints = {k: bytes.fromhex(v) for k, v in LIGHT.items() if k != 'R' or anger}
+    pixels = {}
+    for y, row in enumerate(sheet):
+        for x, (r, g, b, alpha) in enumerate(row[n * side:(n + 1) * side]):
+            # Neutral grey is SpriteCook's working background, left behind in some corners.
+            if alpha >= 128 and not (max(r, g, b) - min(r, g, b) < 12 and 100 < g < 156):
+                pixels[x - margin, y - side + HEIGHT] = min(tints, key=lambda k: sum((a - c) ** 2 for a, c in zip(tints[k], (r, g, b))))
+    if grounded:
+        down = HEIGHT - 1 - max(y for _, y in pixels)
+        pixels = {(x, y + down): c for (x, y), c in pixels.items()}
+    # The eyes SpriteCook made transparent: holes of a few pixels, all inside the body.
+    # Not when cheering: there the holes are the air between arms and ears.
+    seen = set()
+    for start in [(x, y) for x in range(WIDTH) for y in range(HEIGHT) if (x, y) not in pixels]:
+        hole, edge, queue = set(), set(), [] if start in seen else [start]
+        while queue:
+            x, y = q = queue.pop()
+            if q in hole:
+                continue
+            hole.add(q)
+            for v in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                if v in pixels:
+                    edge.add(pixels[v])
+                elif 0 <= v[0] < WIDTH and 0 <= v[1] < HEIGHT:
+                    queue.append(v)
+                else:
+                    edge.add(None)
+        seen |= hole
+        if eyes and edge == {'C'} and 2 <= len(hole) <= 4:
+            pixels.update(dict.fromkeys(hole, 'K'))
+    # The highlight on the ball, which SpriteCook turned back to the body colour.
+    for (x, y), c in list(pixels.items()):
+        if ball and c == 'C' and all(pixels.get((x + a, y + b)) == 'Y' for a, b in ((1, 0), (0, 1))) and 'Y' in (
+                pixels.get((x, y - 1)), pixels.get((x + 1, y - 1))):
+            pixels[x, y] = 'H'
+    assert all(0 <= x < WIDTH and 0 <= y < HEIGHT for x, y in pixels), 'the artwork leaves the grid'
+    return pixels
+
+
+def colors_of(state):
+    """The colours of a state, for light and dark theme."""
+    return [base | ({'Y': color} if color else {}) for base, color in zip((LIGHT, DARK), ACCESSORIES.get(state, (None, None)))]
+
+
+def poses():
+    result = {state: [frame(read_png(HERE / 'spritecook' / f'{SOURCE.get(state, state)}.png'), n, state == 'ball', state in GROUNDED, MARGIN.get(state, 2), state != 'party', state == 'annoyed') for n in chosen]
+             for state, chosen in SHEETS.items()}
+    # The jump: the same pose, one and two pixels higher.
+    result['party'] = [{(x, y - up): c for (x, y), c in result['party'][0].items()} for up in range(3)]
+    # Whoever gets woken up: just the dirty look, then the pulsing anger mark. The app puts the poses in sequence.
+    # The artwork is SpriteCook's original sampled at one pixel per cell: its own reduction had lost the mark.
+    awake = result['annoyed'][0]
+    result['annoyed'] = [{p: c for p, c in awake.items() if c != 'R'}, awake,
+                     {(x, y - (c == 'R')): c for (x, y), c in awake.items()}]
+    result['sleep'] = [{p: c for p, c in pixels.items() if c != 'Y'} for pixels in result['sleep']]
+    return result
+
+
+def cutout(name, x0, y0, x1, y1, background):
+    """The pixels of one element of the scene, without the background."""
+    rows = read_png(HERE / 'spritecook' / 'sky' / f'{name}.png')
+    background = tuple(bytes.fromhex(background))
+    return {(x - x0, y - y0) for y in range(y0, y1) for x in range(x0, x1) if rows[y][x][:3] != background}
+
+
+def sky(name, width, all_poses):
+    """The pixels of the sky: 0 background, 1 ground, 2 sun or moon, 3 cloud or stars. On the left it dithers towards the text."""
+    up, free = SKY_HEIGHT - VISIBLE, width - WIDTH - RIGHT + 1
+    pixels = {(x, y): 1 if y >= SKY_HEIGHT - 2 else 0 for x in range(width) for y in range(SKY_HEIGHT)
+             if x >= FADE or (x == 0 and y % 4 == 3) or (x == 1 and y % 2 == 0) or (x == 2 and y % 4 != 1)}
+
+    def put(shape, x, y, tint):
+        pixels.update({(x + i, up + y + j): tint for i, j in shape if 0 <= x + i < width})
+
+    narrow, wide = free < 10, free > 20
+    if name == 'day':
+        put(cutout('sun', 4, 2, 12, 10, '7d95b1'), 5 if wide else 2, -2 if narrow else 2, 2)
+        return pixels
+    moon = {(x, y) for x, y in cutout('moon', 18, 3, 29, 15, '1d243b') if x < 8 or y > 6}
+    if narrow:
+        # Here the big moon would end up behind the mascot: its own fits, the one from the formats without a sky.
+        moon = {p for p, c in all_poses['night'][0].items() if c == 'Y'}
+        moon = {(x - min(x for x, _ in moon), y - min(y for _, y in moon)) for x, y in moon}
+    elif not wide:
+        moon = {(x, y) for x, y in moon if x < 10}
+    put(moon, 8 if wide else 3 if narrow else 1, 2 if wide else 1 if narrow else 0, 2)
+    # A star touching the mascot, in any pose, would look like a smudge.
+    mascot = {(x + width - WIDTH - RIGHT, y + VISIBLE - BELOW - HEIGHT) for state in SKIES[name].split() for p in all_poses[state] for x, y in p}
+    stars = [(width - 9, 1), (width - 4, 5), (width - 15, 4), (width - 13, -4), (width - 5, -7), (width - 19, -9)]
+    if wide:
+        stars += [(4, 5), (5, 12), (free - 5, 9), (free - 3, 3), (free - 8, 13), (6, -5), (19, -3)]
+    for x, y in stars:
+        if all((x + i, y + j) not in mascot and pixels.get((x + i, up + y + j)) != 2 for i in (-1, 0, 1) for j in (-1, 0, 1)):
+            pixels[x, up + y] = 3
+    return pixels
+
+
+def movement(name, width, pixels):
+    """What moves in the sky, one step at a time: (piece, x, y, width, height, milliseconds). Null piece: nothing.
+
+    It starts over every time the Home screen comes back on: the first movement has to come soon."""
+    up, wide = SKY_HEIGHT - VISIBLE, width == WIDTHS[-1]
+    if name == 'day':
+        # Above the mascot's head: level with its face it would look like a smudge.
+        origin, y = (16, -4) if wide else (12, -5) if width == 33 else (5, -7)
+        lap = [*range(origin, width), *range(FADE - 12, origin)]
+        return [('@drawable/sky_piece_cloud', x, up + y, 13, 5, CLOUD_STEP) for x in lap]
+    stars = sorted(p for p, c in pixels.items() if c == 3 and p[1] >= up - 7 and p[0] >= FADE)
+    pause = lambda ms: (None, 0, 0, 1, 1, ms)
+    steps = [pause(1200)]
+    for i, (x, y) in enumerate(stars[::2] + stars[1::2]):
+        steps += [('@color/sky_evening_background', x, y, 1, 1, 450), pause(1700 + i * 700 % 1500)]
+        if i == 1:
+            steps += [('@drawable/sky_piece_shooting_star', width - 20 + 2 * n, up - 8 + n, 3, 2, 90) for n in range(7)] + [pause(2500)]
+    return steps
+
+
+def rows(pixels, tints, backdrop='00000000', scale=1, width=WIDTH, height=HEIGHT):
+    empty = bytes.fromhex(backdrop)
+    colors = {c: bytes.fromhex(t + 'ff') for c, t in tints.items()}
+    return [row for y in range(height)
+            for row in [b''.join((colors[pixels[x, y]] if (x, y) in pixels else empty) * scale for x in range(width))] * scale]
+
+
+def png(path, images, durations=()):
+    """A PNG, or an animated APNG if there is more than one image."""
+    def chunk(kind, data):
+        return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
+
+    width, height = len(images[0][0]) // 4, len(images[0])
+    output = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 6, 0, 0, 0))
+    if len(images) > 1:
+        output += chunk(b'acTL', struct.pack('>II', len(images), 0))
+    n = 0
+    for i, rows in enumerate(images):
+        data = zlib.compress(b''.join(b'\0' + r for r in rows), 9)
+        if len(images) > 1:
+            output += chunk(b'fcTL', struct.pack('>IIIIIHHBB', n, width, height, 0, 0, durations[i], 1000, 0, 0))
+            n += 1
+        if i == 0:
+            output += chunk(b'IDAT', data)
+        else:
+            output += chunk(b'fdAT', struct.pack('>I', n) + data)
+            n += 1
+    Path(path).write_bytes(output + chunk(b'IEND', b''))
+
+
+def side_by_side(*images):
+    return [b''.join(r) for r in zip(*images)]
+
+
+def shots(state):
+    return [tuple(map(int, shot.split(':'))) for shot in STATES[state].split()]
+
+
+def previews(folder):
+    folder.mkdir(exist_ok=True)
+    all_poses = []
+    for state, frames in poses().items():
+        light, dark = colors_of(state)
+        row = frames + [{}] * (6 - len(frames))
+        all_poses += side_by_side(*[rows(p, light, 'ffffffff', 12) for p in row]) + side_by_side(*[rows(p, dark, '0d0c22ff', 12) for p in row])
+        if state not in STATES:
+            continue
+        images = [side_by_side(rows(p, light, 'ffffffff', 16), rows(p, dark, '0d0c22ff', 16)) for p in frames]
+        png(folder / f'mascot-{state}.png', [images[n] for n, _ in shots(state)], [ms for _, ms in shots(state)])
+    png(folder / 'mascot-poses.png', [all_poses])
+
+
+HEADER = '''<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated by tools/mascot.py. {} -->
+'''
+
+
+def still(name):
+    return HEADER.format('Unfiltered, so the pixels stay crisp.') + f'''<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:antialias="false"
+    android:filter="false"
+    android:src="@drawable/{name}" />
+'''
+
+
+def inset(step, width, indent):
+    """A piece in its place in the sky, as fractions: this way it follows the size of the widget."""
+    piece, x, y, wide, tall, _ = step
+    total = width - FADE
+
+    def percent(n, up):
+        # Just past the exact value: Android truncates, and rounding would shift the piece by one pixel.
+        return f'{n / up * 100 + (0.01 if n > 0 else -0.01 if n < 0 else 0):.4f}%'
+
+    x -= FADE
+    inner = (f'<bitmap android:antialias="false" android:filter="false" android:src="{piece}" />' if piece.startswith('@drawable')
+              else f'<color android:color="{piece}" />')
+    return (f'<inset{indent} android:insetLeft="{percent(x, total)}" android:insetTop="{percent(y, SKY_HEIGHT)}"'
+            f' android:insetRight="{percent(total - x - wide, total)}" android:insetBottom="{percent(SKY_HEIGHT - y - tall, SKY_HEIGHT)}">{inner}</inset>')
+
+
+def animation(name):
+    """The layout a widget is able to animate."""
+    return HEADER.format('In a widget only ProgressBar starts an animation on its own, and stops it when out of sight.') + f'''<ProgressBar xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:importantForAccessibility="no"
+    android:indeterminate="true"
+    android:indeterminateDrawable="@drawable/{name}"
+    android:indeterminateOnly="true" />
+'''
+
+
+def icon(res):
+    """The app icon: a clock hanging like a badge, with check-mark hands. The artwork is SpriteCook's; lanyard, shadow and background are made here."""
+    side, pixel = 432, 9  # 108dp at quadruple density; at most the central 288 square is visible
+    tints = dict(W='f3efff', K='1b1838', Y='ffc845', C='a797f2', P='d5ccfa')
+    rgb = {k: bytes.fromhex(t) for k, t in tints.items()}
+    sheet = read_png(HERE / 'spritecook' / 'icon.png')
+    clock = {(x, y): min(rgb, key=lambda k: sum((a - b) ** 2 for a, b in zip(rgb[k], p)))
+                for y, row in enumerate(sheet) for x, p in enumerate(row) if p[3] >= 128}
+    lanyard = {(x, y): 'K' if x in (11, 16) else 'W' for y in range(-12, 1) for x in range(11, 17)}
+    shadow = {(x + k, y + k): 'O' for x, y in clock for k in range(1, 40)}
+    left, above = (side - 28 * pixel) // 2, 236 - 16 * pixel
+
+    def layer(name, shape, colors, empty):
+        png(res / 'drawable-nodpi' / f'{name}.png', [[b''.join(
+            bytes.fromhex(colors.get(shape.get(((x - left) // pixel, (y - above) // pixel)), empty))
+            for x in range(side)) for y in range(side)]])
+
+    layer('icon_background', shadow, dict(O='9483e6ff'), 'a797f2ff')
+    layer('icon_foreground', lanyard | clock, {k: t + 'ff' for k, t in tints.items()}, '00000000')
+    # In the single-colour version frame, hands and marks remain; the dial is empty and the clip fainter.
+    layer('icon_monochrome', lanyard | clock, dict(K='ffffffff', C='ffffffff', Y='ffffff99'), '00000000')
+
+
+def resources(res):
+    icon(res)
+    for folder in ('drawable-nodpi', 'drawable-night-nodpi'):
+        (res / folder).mkdir(exist_ok=True)
+        for old in [*(res / folder).glob('mascot_*.png'), *(res / folder).glob('sky_*.png')]:
+            old.unlink()
+    for old in [*(res / 'drawable').glob('mascot_*.xml'), *(res / 'layout').glob('mascot_*.xml'),
+                    *(res / 'drawable').glob('sky_*.xml'), *(res / 'layout').glob('sky_*.xml')]:
+        old.unlink()
+    all_poses = poses()
+    for name in SKIES:
+        for width in WIDTHS:
+            pixels = sky(name, width, all_poses)
+            for folder, tints in zip(('drawable-nodpi', 'drawable-night-nodpi'), SKY_TINTS[name]):
+                png(res / folder / f'sky_{name}_{width}_0.png',
+                    [rows(pixels, dict(enumerate(tints)), width=width, height=SKY_HEIGHT)])
+            (res / 'drawable' / f'sky_{name}_{width}.xml').write_text(still(f'sky_{name}_{width}_0'))
+            motion = f'sky_motion_{name}_{width}'
+            steps = '\n'.join(
+                f'    <item android:duration="{p[-1]}">{inset(p, width, "")}</item>' if p[0]
+                else f'    <item android:drawable="@android:color/transparent" android:duration="{p[-1]}" />' for p in movement(name, width, pixels))
+            (res / 'drawable' / f'{motion}.xml').write_text(HEADER.format('A piece of sky that moves one pixel at a time.') +
+                f'<animation-list xmlns:android="http://schemas.android.com/apk/res/android"\n    android:oneshot="false">\n{steps}\n</animation-list>\n')
+            (res / 'layout' / f'{motion}.xml').write_text(animation(motion))
+    # The loose pieces: in the app the sky is as wide as the screen and is put together there.
+    pieces = dict(
+        sun=(cutout('sun', 4, 2, 12, 10, '7d95b1'), 'day', 2),
+        cloud=(cutout('sun', 31, 3, 44, 8, '7d95b1'), 'day', 3),
+        big_cloud=(cutout('clouds', 33, 7, 47, 14, '808f9a'), 'day', 3),
+        shooting_star=({(0, 0), (1, 0), (2, 1)}, 'evening', 3),
+        moon=({(x, y) for x, y in cutout('moon', 18, 3, 29, 15, '1d243b') if x < 8 or y > 6}, 'evening', 2),
+    )
+    for i, folder in enumerate(('drawable-nodpi', 'drawable-night-nodpi')):
+        for name, (shape, when, tint) in pieces.items():
+            if i and len(set(t[tint] for t in SKY_TINTS[when])) == 1:
+                continue  # Same by day and by night: one is enough.
+            png(res / folder / f'sky_piece_{name}.png', [rows(
+                dict.fromkeys(shape, 0), {0: SKY_TINTS[when][i][tint]},
+                width=max(x for x, _ in shape) + 1, height=max(y for _, y in shape) + 1)])
+        colors = {f'sky_{q}_{n}': SKY_TINTS[q][i][k] for q in ('day', 'evening') for k, n in enumerate(('background', 'ground'))}
+        colors['sky_stars'] = SKY_TINTS['evening'][i][3]
+        (res / ('values', 'values-night')[i] / 'sky.xml').write_text(HEADER.format('The colours of the sky.') + '<resources>\n' + ''.join(
+            f'    <color name="{n}">#{t.upper()}</color>\n' for n, t in colors.items()) + '</resources>\n')
+    for state, frames in all_poses.items():
+        light, dark = colors_of(state)
+        for n, pixels in enumerate(frames):
+            png(res / 'drawable-nodpi' / f'mascot_{state}_{n}.png', [rows(pixels, light)])
+            png(res / 'drawable-night-nodpi' / f'mascot_{state}_{n}.png', [rows(pixels, dark)])
+        if state not in STATES:
+            continue
+        images = '\n'.join(f'''    <item android:duration="{ms}">
+        <bitmap android:antialias="false" android:filter="false" android:src="@drawable/mascot_{state}_{n}" />
+    </item>''' for n, ms in shots(state))
+        (res / 'drawable' / f'mascot_{state}.xml').write_text(HEADER.format('Unfiltered, so the pixels stay crisp.') + f'''<animation-list xmlns:android="http://schemas.android.com/apk/res/android"
+    android:oneshot="false">
+{images}
+</animation-list>
+''')
+        (res / 'drawable' / f'mascot_{state}_still.xml').write_text(still(f'mascot_{state}_{STILL[state]}'))
+        (res / 'layout' / f'mascot_{state}.xml').write_text(animation(f'mascot_{state}'))
+
+
+if __name__ == '__main__':
+    if sys.argv[1:2] == ['previews']:
+        previews(Path(sys.argv[2]))
+    else:
+        resources(HERE.parent / 'app/src/main/res')

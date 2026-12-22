@@ -1,0 +1,90 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 4,
+    "identityHash": "5c6dd88f994f71bd4d30bb5534870783",
+    "entities": [
+      {
+        "tableName": "giornate",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`data` TEXT NOT NULL, `modalita` TEXT NOT NULL, `entrata` TEXT, `uscita` TEXT, `origine_entrata` TEXT, `origine_uscita` TEXT, `durata_prevista` INTEGER NOT NULL, `nota` TEXT, `rimandata_a` TEXT, `arrivo` TEXT, `fuori_dalle` TEXT, `variazione` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`data`))",
+        "fields": [
+          {
+            "fieldPath": "data",
+            "columnName": "data",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "modalita",
+            "columnName": "modalita",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "entrata",
+            "columnName": "entrata",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "uscita",
+            "columnName": "uscita",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "origineEntrata",
+            "columnName": "origine_entrata",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "origineUscita",
+            "columnName": "origine_uscita",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "durataPrevista",
+            "columnName": "durata_prevista",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nota",
+            "columnName": "nota",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "rimandataA",
+            "columnName": "rimandata_a",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "arrivo",
+            "columnName": "arrivo",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "fuoriDalle",
+            "columnName": "fuori_dalle",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "variazione",
+            "columnName": "variazione",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "data"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5c6dd88f994f71bd4d30bb5534870783')"
+    ]
+  }
+}

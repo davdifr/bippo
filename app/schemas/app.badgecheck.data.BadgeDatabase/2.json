@@ -1,0 +1,73 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 2,
+    "identityHash": "485a55fb55bee719bf7194b9645d0db0",
+    "entities": [
+      {
+        "tableName": "giornate",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`data` TEXT NOT NULL, `modalita` TEXT NOT NULL, `entrata` TEXT, `uscita` TEXT, `origine_entrata` TEXT, `origine_uscita` TEXT, `durata_prevista` INTEGER NOT NULL, `nota` TEXT, `rimandata_a` TEXT, PRIMARY KEY(`data`))",
+        "fields": [
+          {
+            "fieldPath": "data",
+            "columnName": "data",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "modalita",
+            "columnName": "modalita",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "entrata",
+            "columnName": "entrata",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "uscita",
+            "columnName": "uscita",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "origineEntrata",
+            "columnName": "origine_entrata",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "origineUscita",
+            "columnName": "origine_uscita",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "durataPrevista",
+            "columnName": "durata_prevista",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nota",
+            "columnName": "nota",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "rimandataA",
+            "columnName": "rimandata_a",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "data"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '485a55fb55bee719bf7194b9645d0db0')"
+    ]
+  }
+}
