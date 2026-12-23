@@ -340,7 +340,8 @@ private fun RowLayout(
     val start = dayView.buttons.any { it.action == BadgeAction.REMOTE }
     val scale = fontScale
     val buttons = when {
-        atLeastMedium && scale < ENLARGED -> dayView.buttons
+        // On the narrowest phones "+1h" gives way as soon as the text grows, or "Uscita?" would be cut.
+        atLeastMedium && scale < (if (width < WidgetFormats.ROW_MASCOT.width) 1.05f else ENLARGED) -> dayView.buttons
         atLeastMedium && scale < HUGE -> dayView.buttons.take(3)
         width >= WidgetFormats.ROW.width -> dayView.buttons.take(2)
         else -> dayView.buttons.take(1)
@@ -353,7 +354,7 @@ private fun RowLayout(
         else -> width >= WidgetFormats.ROW_MASCOT.width && scale < (if (wide && !start) LARGE else ENLARGED)
     }
     // With the snooze buttons, or little space, the text keeps its short version.
-    val brief = if (buttons.isEmpty()) !atLeastMedium else snoozeButtons || start || !wide || scale >= ENLARGED || (dayView.highlight?.below?.length ?: LONG_TEXT) >= LONG_TEXT
+    val brief = if (buttons.isEmpty()) !atLeastMedium else snoozeButtons || start || !wide || scale >= ENLARGED || (dayView.highlight?.below?.length ?: LONG_TEXT) >= (if (scale > 1.1f) LONG_TEXT - 3 else LONG_TEXT)
     val tall = if (start && !wide) 44.dp else 56.dp
     val columns = when {
         buttons.size > 1 || !atLeastMedium || scale >= ENLARGED -> NARROW
@@ -362,6 +363,12 @@ private fun RowLayout(
         else -> NARROW
     }
     val edge = if (wide) 16.dp else 14.dp
+    // Room for the button to stand clear of the sky, taken from the button: on a narrow phone the text has none to spare.
+    val gap = when {
+        buttons.isEmpty() -> 2.dp
+        buttons.size > 1 -> 6.dp
+        else -> if (wide) 10.dp else 8.dp
+    }
     Box(modifier, contentAlignment = Alignment.BottomEnd) {
         if (withMascot) scene(columns, tall)
         Row(GlanceModifier.fillMaxSize().padding(edge, 4.dp, if (withMascot) 0.dp else edge, 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -370,11 +377,13 @@ private fun RowLayout(
                 WidgetTexts(dayView, brief, scale < HUGE, fontSize, GlanceModifier.defaultWeight(), wrap = start, briefFontSize = fontSize)
             }
             buttons.forEachIndexed { index, button ->
-                if (!buttonsOnly || index > 0) Spacer(GlanceModifier.width(if (wide) 8.dp else 4.dp))
+                if (!buttonsOnly || index > 0) Spacer(GlanceModifier.width(if (!wide) 4.dp else if (buttons.size > 1) 6.dp else 8.dp))
                 val size = when {
                     button.action.snoozeMinutes != null -> if (wide) 48.dp else 42.dp
                     button.action == BadgeAction.REMOTE -> 72.dp
-                    else -> if (wide && !start) 88.dp else 82.dp
+                    wide -> if (start) 76.dp else 80.dp
+                    withMascot -> if (start) 78.dp else 76.dp
+                    else -> 82.dp
                 }
                 val label = if (button.action == BadgeAction.REMOTE) "Da casa" else button.label
                 val space = if (buttonsOnly) GlanceModifier.defaultWeight() else GlanceModifier.width(size * (1f + (scale - 1f).coerceAtLeast(0f) * 0.4f))
@@ -383,7 +392,7 @@ private fun RowLayout(
             if (withMascot) {
                 // Text and buttons stop where the sky begins.
                 val pixel = crispSize(tall, LocalContext.current.resources.displayMetrics.density).height / MASCOT_HEIGHT
-                Spacer(GlanceModifier.width(pixel * columns + 2.dp))
+                Spacer(GlanceModifier.width(pixel * columns + gap))
             }
         }
     }
