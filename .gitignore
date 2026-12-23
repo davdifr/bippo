@@ -8,3 +8,6 @@ local.properties
 # Signing key: never in the repository
 /signing/
 /firma/
+
+# Google Play material: texts, images, bundle
+/store/

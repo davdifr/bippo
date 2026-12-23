@@ -60,6 +60,7 @@ Toccala e risponde con due saltelli. Ma se dorme, meglio lasciarla stare:
 
 Orari e posizione della sede restano sul telefono, e nel suo backup Google se è attivo. Non c'è un account, non c'è un server e non c'è
 pubblicità. L'arrivo in sede usa i servizi di posizione di Google. Ogni permesso è facoltativo: senza, manca solo la funzione che lo richiede.
+I dettagli sono nell'[informativa sulla privacy](PRIVACY.md).
 
 ## Scaricarla
 
@@ -109,7 +110,7 @@ Kotlin, Jetpack Compose, Glance per il widget, Room e DataStore per i dati. Il c
 |---|---|
 | `domain/` | Le regole della giornata, senza dipendere da schermate o widget. È la parte coperta dai test. |
 | `data/` | Database e impostazioni. `TimeClock` è l'unico punto di scrittura, e riallinea widget, notifiche e sveglia. |
-| `alerts/` | Notifiche e sveglia esatta, sempre ricalcolata dai dati salvati. |
+| `alerts/` | Notifiche e sveglia, sempre ricalcolata dai dati salvati. |
 | `office/` | Il perimetro della sede. |
 | `widget/` | Il widget. In debug `GalleryActivity` ne mostra tutti gli stati. |
 | `ui/` | Le schermate. `Scene.kt` disegna il cielo e fa reagire la mascotte. |

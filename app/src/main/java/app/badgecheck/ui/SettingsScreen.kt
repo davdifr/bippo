@@ -18,11 +18,13 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -35,6 +37,8 @@ import java.time.LocalTime
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.launch
+
+private const val PRIVACY_POLICY = "https://github.com/davdifr/bippo/blob/main/PRIVACY.md"
 
 @Composable
 fun SettingsScreen(onGuide: () -> Unit) {
@@ -54,9 +58,16 @@ fun SettingsScreen(onGuide: () -> Unit) {
                 Text("Impostazioni", Modifier.fillMaxWidth(), style = MaterialTheme.typography.displaySmall)
                 loadedSettings?.let { Sections(it, sideBySide, ::updateSettings) }
                 SecondaryButton("Controlla i permessi", Modifier.fillMaxWidth(), onClick = onGuide)
+                PrivacyLink()
             }
         }
     }
+}
+
+@Composable
+internal fun PrivacyLink() {
+    val browser = LocalUriHandler.current
+    TextButton({ runCatching { browser.openUri(PRIVACY_POLICY) } }) { Text("Informativa sulla privacy") }
 }
 
 @Composable

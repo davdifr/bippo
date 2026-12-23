@@ -6,7 +6,7 @@ import android.content.Intent
 import app.badgecheck.duringBackup
 import app.badgecheck.runInBackground
 
-/** After a reboot, a clock change or an app update, sets the geofence and the alarms again. */
+/** After a reboot, a clock change, an app update or permission for exact alarms, sets the geofence and the alarms again. */
 class SystemReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         // Holds after a restore too: the alarm recreates alerts and geofence on its own.

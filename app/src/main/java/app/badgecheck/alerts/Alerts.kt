@@ -39,6 +39,17 @@ enum class Question(val text: String, val channel: String) {
     val snoozeAction = "snooze_$name"
 }
 
+/**
+ * On time only if the user allows it, with the "Alarms & reminders" permission or by leaving the app out of
+ * battery optimisation. Otherwise Android can hold it back for up to an hour.
+ */
+@SuppressLint("MissingPermission")
+fun AlarmManager.wakeUpAt(epochMillis: Long, intent: PendingIntent) = if (canScheduleExactAlarms()) {
+    setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, epochMillis, intent)
+} else {
+    setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, epochMillis, intent)
+}
+
 /** Alarms and notifications. There is a single alarm: a new one replaces the previous one. */
 class Alerts(private val context: Context) {
     private val alarms = context.getSystemService(AlarmManager::class.java)
@@ -60,9 +71,7 @@ class Alerts(private val context: Context) {
         pendingIntent(AlertsReceiver.MOOD),
     )
 
-    @SuppressLint("MissingPermission") // USE_EXACT_ALARM is granted at install time and cannot be revoked.
-    fun schedule(moment: LocalDateTime) =
-        alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, epochMillis(moment), pendingIntent(AlertsReceiver.ALARM))
+    fun schedule(moment: LocalDateTime) = alarms.wakeUpAt(epochMillis(moment), pendingIntent(AlertsReceiver.ALARM))
 
     private fun epochMillis(moment: LocalDateTime) = moment.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 

@@ -2,17 +2,21 @@ package app.badgecheck.ui
 
 import android.Manifest
 import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -21,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
@@ -39,26 +44,28 @@ private val LOCATION_PERMISSIONS = arrayOf(Manifest.permission.ACCESS_FINE_LOCAT
 @Composable
 fun OfficeSection(prefs: AppSettings, onUpdate: ((AppSettings) -> AppSettings) -> Unit) {
     val context = LocalContext.current
+    val activity = LocalActivity.current
     val app = context.badgeApp
     val scope = rememberCoroutineScope()
     var round by remember { mutableIntStateOf(0) }
     var searching by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var disclosing by rememberSaveable { mutableStateOf(false) }
 
     fun refresh() {
         round++
         app.scope.launch { app.timeClock.activatePerimeter() }
     }
-    fun openAppSettings() = context.startActivity(
-        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
-    )
-    // After two refusals Android no longer shows the request: the system settings are what is left.
+    // A refusal is respected. After two Android no longer shows the request: the system settings are what is left.
+    fun openSettingsIfBlocked(permission: String) {
+        if (activity?.shouldShowRequestPermissionRationale(permission) == false) context.openAppSettings()
+    }
     val askLocation = rememberLauncherForActivityResult(RequestMultiplePermissions()) { outcome ->
-        if (outcome[Manifest.permission.ACCESS_FINE_LOCATION] != true) openAppSettings()
+        if (outcome[Manifest.permission.ACCESS_FINE_LOCATION] != true) openSettingsIfBlocked(Manifest.permission.ACCESS_FINE_LOCATION)
         refresh()
     }
     val askBackground = rememberLauncherForActivityResult(RequestPermission()) { granted ->
-        if (!granted) openAppSettings()
+        if (!granted) openSettingsIfBlocked(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
         refresh()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh() }
@@ -74,6 +81,19 @@ fun OfficeSection(prefs: AppSettings, onUpdate: ((AppSettings) -> AppSettings) -
     }
 
     val status = remember(round, prefs) { app.geofence.status(prefs) }
+    if (disclosing) {
+        LocationDisclosure(
+            onDismiss = { disclosing = false },
+            onContinue = {
+                disclosing = false
+                if (status == OfficeStatus.NO_LOCATION) {
+                    askLocation.launch(LOCATION_PERMISSIONS)
+                } else {
+                    askBackground.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                }
+            },
+        )
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Arrivo in sede", style = MaterialTheme.typography.titleMedium)
         Text(
@@ -87,10 +107,8 @@ fun OfficeSection(prefs: AppSettings, onUpdate: ((AppSettings) -> AppSettings) -
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         when (status) {
-            OfficeStatus.NO_LOCATION -> Button({ askLocation.launch(LOCATION_PERMISSIONS) }) { Text("Consenti la posizione") }
-            OfficeStatus.NO_BACKGROUND -> Button({
-                askBackground.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
-            }) { Text("Consenti sempre") }
+            OfficeStatus.NO_LOCATION -> Button({ disclosing = true }) { Text("Consenti la posizione") }
+            OfficeStatus.NO_BACKGROUND -> Button({ disclosing = true }) { Text("Consenti sempre") }
             OfficeStatus.LOCATION_OFF -> Button({
                 context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
             }) { Text("Accendi la posizione") }
@@ -111,6 +129,27 @@ fun OfficeSection(prefs: AppSettings, onUpdate: ((AppSettings) -> AppSettings) -
             }
         }
     }
+}
+
+/** Google Play requires it before every location request, with this wording: what for, and that it also works with the app closed. */
+@Composable
+private fun LocationDisclosure(onDismiss: () -> Unit, onContinue: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Uso della posizione") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Bippo raccoglie i dati sulla posizione per riconoscere quando arrivi in sede e quando te ne vai, e ricordarti " +
+                        "di timbrare, anche quando l’app è chiusa o non in uso.",
+                )
+                Text("Bippo non li invia a nessuno. È facoltativo: senza, gli avvisi basati sull’orario funzionano lo stesso.")
+                PrivacyLink()
+            }
+        },
+        confirmButton = { TextButton(onContinue) { Text("Continua") } },
+        dismissButton = { TextButton(onDismiss) { Text("Non ora") } },
+    )
 }
 
 /** To set the office from afar, pasting the coordinates copied from Google Maps. */

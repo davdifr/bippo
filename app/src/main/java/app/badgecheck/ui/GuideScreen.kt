@@ -1,7 +1,7 @@
 package app.badgecheck.ui
 
 import android.Manifest
-import android.annotation.SuppressLint
+import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -42,6 +42,11 @@ import kotlinx.coroutines.launch
 private fun Context.notificationsEnabled(): Boolean =
     checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
+fun Context.openAppSettings() =
+    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+
+private fun Context.alertsOnTime(): Boolean = getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+
 private fun Context.ignoresBatteryOptimizations(): Boolean =
     getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
 
@@ -58,7 +63,7 @@ fun Context.markGuideSeen() =
 private fun Context.missingRequirements(prefs: AppSettings): List<String> = buildList {
     if (!notificationsEnabled()) add("Le notifiche sono disattivate: nessun avviso può arrivare.")
     if (badgeApp.geofence.isBroken(prefs)) add("Posizione non disponibile: l’arrivo in sede non viene rilevato.")
-    if (!ignoresBatteryOptimizations()) add("Il risparmio energetico può ritardare gli avvisi.")
+    if (!alertsOnTime()) add("Gli avvisi possono arrivare anche un’ora dopo.")
 }
 
 /** A number that changes on every return to the app: permissions are granted outside of it. */
@@ -99,6 +104,7 @@ fun GuideScreen(onClose: () -> Unit) {
         Column(Modifier.widthIn(max = 480.dp).fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
             Text("Prepara Bippo", style = MaterialTheme.typography.displaySmall)
             SectionCard { NotificationsStep(round) }
+            SectionCard { OnTimeStep(round) }
             SectionCard { BatteryStep(round) }
             prefs?.let { currentPrefs ->
                 SectionCard {
@@ -133,21 +139,27 @@ private fun NotificationsStep(round: Int) {
     }
 }
 
-@SuppressLint("BatteryLife") // A Google Play restriction: this app is not published there.
+@Composable
+private fun OnTimeStep(round: Int) {
+    val context = LocalContext.current
+    val allowed = remember(round) { context.alertsOnTime() }
+    Step("Avvisi puntuali", "Senza questo permesso Android può ritardarli anche di un’ora.", allowed, "Consenti gli avvisi puntuali") {
+        context.startActivity(
+            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.fromParts("package", context.packageName, null)),
+        )
+    }
+}
+
 @Composable
 private fun BatteryStep(round: Int) {
     val context = LocalContext.current
     val excluded = remember(round) { context.ignoresBatteryOptimizations() }
     Step(
         "Risparmio energetico",
-        "Senza esclusione il telefono può sospendere l’app e ritardare gli avvisi.",
+        "Se arrivo e uscita dalla sede sfuggono, apri “Batteria” e scegli “Senza restrizioni”.",
         excluded,
-        "Escludi Bippo",
-    ) {
-        context.startActivity(
-            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", context.packageName, null)),
-        )
-    }
+        "Apri le impostazioni di Bippo",
+    ) { context.openAppSettings() }
 }
 
 @Composable
