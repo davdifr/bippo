@@ -102,7 +102,7 @@ class TimeClock(
         val today = now.toLocalDate()
         val leave = leaveOn(today, prefs)
         val updated = db.withTransaction {
-            applyAction(action, db.workdays().read(today), now, prefs.duration - leave, leave, prefs.isWorkingDay(today))
+            applyAction(action, db.workdays().read(today), now, prefs.durationOn(today) - leave, leave, prefs.isWorkingDay(today))
                 ?.also { db.workdays().save(it) }
         }
         when {
@@ -131,7 +131,7 @@ class TimeClock(
         sync() // Records any vacation first, which makes the arrival irrelevant.
         val justArrived = db.withTransaction {
             val before = db.workdays().read(today)
-            val after = applyPerimeter(event, before, now, arrival, prefs.isWorkingDay(today), prefs.duration - leave, leave)
+            val after = applyPerimeter(event, before, now, arrival, prefs.isWorkingDay(today), prefs.durationOn(today) - leave, leave)
             when {
                 after == before -> Unit
                 after == null -> db.workdays().delete(before!!)
@@ -155,7 +155,7 @@ class TimeClock(
         val leave = leaveOn(date, prefs)
         db.withTransaction {
             db.workdays().save(
-                applyEdit(edit, db.workdays().read(date), date, prefs.duration - leave, leave, prefs.isWorkingDay(date)),
+                applyEdit(edit, db.workdays().read(date), date, prefs.durationOn(date) - leave, leave, prefs.isWorkingDay(date)),
             )
         }
         alerts.cancelLate()
@@ -197,19 +197,19 @@ class TimeClock(
         // Null if the calendar cannot be read: the hours of leave already recorded then stay.
         val events = calendarId(saved)?.let { calendar.events(it, start, today) }
         val prefs = saved.copy(morningTime = questionTime(events?.get(today).orEmpty(), saved))
-        val vacation = events?.get(today)?.let { absence(it, prefs.duration) }?.takeIf { it.minutes == null && prefs.isWorkingDay(today) }
+        val vacation = events?.get(today)?.let { absence(it, prefs.durationOn(today)) }?.takeIf { it.minutes == null && prefs.isWorkingDay(today) }
         val workday = db.withTransaction {
             val dao = db.workdays()
             // Leave added, moved or removed after clocking in counts just the same.
             if (events != null) {
                 dao.read(start, today).forEach { before ->
-                    val after = before.withLeave(absence(events[before.date].orEmpty(), prefs.duration)?.minutes ?: 0)
+                    val after = before.withLeave(events[before.date].orEmpty())
                     if (after != before) dao.save(after)
                 }
             }
             dao.leftOpen(today).forEach { dao.save(estimatedClosing(it)) }
             dao.read(today) ?: vacation?.let {
-                Workday(today, WorkMode.ABSENT, expectedMinutes = prefs.duration, note = it.reason)
+                Workday(today, WorkMode.ABSENT, expectedMinutes = prefs.durationOn(today), note = it.reason)
                     .also { absent -> dao.save(absent) }
             }
         }
@@ -223,7 +223,7 @@ class TimeClock(
     }
 
     private suspend fun absenceOn(date: LocalDate, prefs: AppSettings): Absence? =
-        calendarId(prefs)?.let { absence(calendar.events(it, date), prefs.duration) }
+        calendarId(prefs)?.let { absence(calendar.events(it, date), prefs.durationOn(date)) }
 
     /** Minutes of leave in the calendar, to be taken off the expected duration. */
     private suspend fun leaveOn(date: LocalDate, prefs: AppSettings): Int = absenceOn(date, prefs)?.minutes ?: 0

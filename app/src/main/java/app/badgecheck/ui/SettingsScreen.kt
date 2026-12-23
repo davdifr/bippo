@@ -21,11 +21,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.badgecheck.badgeApp
@@ -39,6 +45,9 @@ import java.util.Locale
 import kotlinx.coroutines.launch
 
 private const val PRIVACY_POLICY = "https://github.com/davdifr/bippo/blob/main/PRIVACY.md"
+private const val DURATION_TITLE = "Durata della giornata"
+private const val DURATION_NOTE = "Pausa inclusa. Vale dalla prossima entrata."
+private val DURATION_LIMITS = 60..720
 
 @Composable
 fun SettingsScreen(onGuide: () -> Unit) {
@@ -95,10 +104,14 @@ private fun PlacesSection(prefs: AppSettings, onUpdate: ((AppSettings) -> AppSet
 @Composable
 private fun ScheduleSection(prefs: AppSettings, onUpdate: ((AppSettings) -> AppSettings) -> Unit) {
     SectionCard {
-        Stepper(
-            "Durata della giornata", "Pausa inclusa. Vale dalla prossima entrata.",
-            duration(prefs.duration), prefs.duration, 60..720,
-        ) { updated -> onUpdate { it.copy(duration = updated) } }
+        if (prefs.durationByDay) {
+            DurationByDay(prefs, onUpdate)
+        } else {
+            Stepper(DURATION_TITLE, DURATION_NOTE, duration(prefs.duration), prefs.duration, DURATION_LIMITS) { updated ->
+                onUpdate { it.copy(duration = updated) }
+            }
+        }
+        SwitchRow("Durata diversa per giorno", prefs.durationByDay) { active -> onUpdate { it.copy(durationByDay = active) } }
         Column {
             Text("Giorni lavorativi", style = MaterialTheme.typography.titleMedium)
             Text("I festivi nazionali sono già esclusi.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -139,6 +152,39 @@ private fun ScheduleSection(prefs: AppSettings, onUpdate: ((AppSettings) -> AppS
         }
     }
 }
+
+/** One row for each working day: tapping the duration changes it. */
+@Composable
+private fun DurationByDay(prefs: AppSettings, onUpdate: ((AppSettings) -> AppSettings) -> Unit) {
+    var editing by rememberSaveable { mutableStateOf<DayOfWeek?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(DURATION_TITLE, style = MaterialTheme.typography.titleMedium)
+            Text(DURATION_NOTE, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        prefs.workingDays.sorted().forEach { day ->
+            val name = day.fullName()
+            val current = duration(prefs.durationOn(day))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(name, Modifier.weight(1f).clearAndSetSemantics {})
+                SecondaryButton(current, Modifier.semantics { contentDescription = "$name: $current" }) { editing = day }
+            }
+        }
+    }
+    editing?.let { day ->
+        TimeDialog(
+            "Durata di ${day.fullName().lowercase()}",
+            LocalTime.ofSecondOfDay(prefs.durationOn(day) * 60L),
+            onClose = { editing = null },
+        ) { picked ->
+            editing = null
+            val minutes = (picked.toSecondOfDay() / 60).coerceIn(DURATION_LIMITS)
+            onUpdate { it.withDuration(day, minutes) }
+        }
+    }
+}
+
+private fun DayOfWeek.fullName() = getDisplayName(TextStyle.FULL, Locale.ITALIAN).capitalized()
 
 @Composable
 private fun SwitchRow(title: String, active: Boolean, onUpdate: (Boolean) -> Unit) {

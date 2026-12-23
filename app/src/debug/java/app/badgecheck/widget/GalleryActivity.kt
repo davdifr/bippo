@@ -59,9 +59,7 @@ class GalleryActivity : ComponentActivity() {
             return
         }
         val size = DpSize(intent.getIntExtra("width", 190).dp, intent.getIntExtra("height", 150).dp)
-        // Same as the system: the largest format that fits.
-        val format = WidgetFormats.all.filter { it.width <= size.width && it.height <= size.height }
-            .maxBy { it.width.value * it.height.value }
+        val format = WidgetFormats.chosen(size)
         lifecycleScope.launch {
             val samples = states().map { (dayView, mood, isDark) -> Sample(dayView, mood, isDark).compose(this@GalleryActivity, size = format) }
             setContent {

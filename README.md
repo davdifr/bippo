@@ -17,8 +17,8 @@ Non sostituisce il badge e non parla con il sistema dell'azienda: è un promemor
 
 ## Cosa fa
 
-- **Ti dice quando uscire.** Dall'entrata calcola l'ora di uscita, avvisa poco prima e insiste con garbo finché non rispondi.
-  Se serve si rimanda di 15 minuti, mezz'ora o un'ora.
+- **Ti dice quando uscire.** Dall'entrata calcola l'ora di uscita, anche se il venerdì fai meno ore, avvisa poco prima e insiste
+  con garbo finché non rispondi. Se serve si rimanda di 15 minuti, mezz'ora o un'ora.
 - **Se ne accorge se te ne vai.** Lasci la sede senza timbrare? Te lo chiede, e propone l'ora giusta.
 - **Ti avvisa all'arrivo.** Riconosce quando sei in sede e chiede se hai timbrato.
 - **Conosce lo smart working.** Se al mattino non risulta nessuna entrata, chiede se oggi lavori da casa.

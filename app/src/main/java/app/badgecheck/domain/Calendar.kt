@@ -99,7 +99,7 @@ fun selectedCalendar(prefs: AppSettings, calendars: List<PhoneCalendar>): PhoneC
 /** The absences in a period. Weekends and holidays are left out: there is nothing to account for. */
 fun absences(events: Map<LocalDate, List<CalendarEvent>>, prefs: AppSettings): Map<LocalDate, Absence> =
     events.filterKeys(prefs::isWorkingDay)
-        .mapNotNull { (date, dayEvents) -> absence(dayEvents, prefs.duration)?.let { date to it } }
+        .mapNotNull { (date, dayEvents) -> absence(dayEvents, prefs.durationOn(date))?.let { date to it } }
         .toMap()
 
 /** The title can be long: in a calendar cell the type is enough. */

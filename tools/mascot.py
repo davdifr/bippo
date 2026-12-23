@@ -53,6 +53,8 @@ SKIES = dict(day='ball coffee book game drawing headphones greeting work', eveni
 WIDTHS = (26, 33, 48)
 SKY_HEIGHT, VISIBLE = 36, 18
 FADE = 3  # columns on the left where the sky fades: nothing moves there
+# The sky of the 2×2 and 4×2: columns, free ones to the right of the mascot, columns between clouds and rows they take.
+PANORAMA, PANORAMA_RIGHT, CLOUD_SPACING, CLOUDS_HEIGHT = 200, 3, 25, 7
 # Milliseconds for each pixel the cloud moves: any faster would be extra work for the Home screen.
 CLOUD_STEP = 1500
 # Where the mascot stands: free columns on the right, rows of ground under its feet.
@@ -202,14 +204,53 @@ def movement(name, width, pixels):
         origin, y = (16, -4) if wide else (12, -5) if width == 33 else (5, -7)
         lap = [*range(origin, width), *range(FADE - 12, origin)]
         return [('@drawable/sky_piece_cloud', x, up + y, 13, 5, CLOUD_STEP) for x in lap]
-    stars = sorted(p for p, c in pixels.items() if c == 3 and p[1] >= up - 7 and p[0] >= FADE)
+    return twinkling(sorted(p for p, c in pixels.items() if c == 3 and p[1] >= up - 7 and p[0] >= FADE), width - 20, up - 8)
+
+
+def twinkling(stars, x0, y0):
+    """The stars go out in turn; after the second one a shooting star leaves from the given point."""
     pause = lambda ms: (None, 0, 0, 1, 1, ms)
     steps = [pause(1200)]
     for i, (x, y) in enumerate(stars[::2] + stars[1::2]):
         steps += [('@color/sky_evening_background', x, y, 1, 1, 450), pause(1700 + i * 700 % 1500)]
         if i == 1:
-            steps += [('@drawable/sky_piece_shooting_star', width - 20 + 2 * n, up - 8 + n, 3, 2, 90) for n in range(7)] + [pause(2500)]
+            steps += [('@drawable/sky_piece_shooting_star', x0 + 2 * n, y0 + n, 3, 2, 90) for n in range(7)] + [pause(2500)]
     return steps
+
+
+def panorama(all_poses):
+    """The sky of the 2×2 and 4×2, the same as at the top of the app. Far wider than any widget, which cuts off its left:
+    sun, moon and clouds are loose pieces, placed by the widget itself."""
+    ground, mascot_x = SKY_HEIGHT - 2, PANORAMA - WIDTH - PANORAMA_RIGHT
+    day = {(x, y): 1 if y >= ground else 0 for x in range(PANORAMA) for y in range(SKY_HEIGHT)}
+    evening = dict(day)
+    mascot = {(x + mascot_x, y + ground + BELOW - HEIGHT) for state in f"{SKIES['evening']} {SKIES['night']}".split() for p in all_poses[state] for x, y in p}
+    # The app's stars: one per cell, scattered but always the same.
+    for a in range(PANORAMA // 9 + 1):
+        for b in range(ground // 6 + 1):
+            scattered = ((a * a + 3) * (b * 29 + 17) + a * 23) % 54
+            x, y = PANORAMA - 1 - a * 9 - scattered % 9, b * 6 + scattered // 9
+            if y < ground - 1 and all((x + i, y + j) not in mascot for i in (-1, 0, 1) for j in (-1, 0, 1)):
+                evening[x, y] = 3
+    return dict(day=day, evening=evening)
+
+
+def clouds(pieces):
+    """The app's row of clouds, one small and one big: it repeats every two, and that is where it starts over unnoticed."""
+    strip = {}
+    for n in range((PANORAMA + 2 * CLOUD_SPACING) // CLOUD_SPACING):
+        shape, y = (pieces['cloud'][0], 2) if n % 2 else (pieces['big_cloud'][0], 0)
+        strip |= {(n * CLOUD_SPACING + 5 + x, y + j): 0 for x, j in shape}
+    return strip
+
+
+def panorama_movement(name, pixels):
+    ground = SKY_HEIGHT - 2
+    if name == 'day':
+        return [('@drawable/sky_piece_clouds', n - 2 * CLOUD_SPACING, ground - 20, PANORAMA + 2 * CLOUD_SPACING, CLOUDS_HEIGHT, CLOUD_STEP)
+                for n in range(2 * CLOUD_SPACING)]
+    # Only the stars that even the smallest format shows.
+    return twinkling(sorted(p for p, c in pixels.items() if c == 3 and p[0] >= PANORAMA - 34 and p[1] >= ground - 16), PANORAMA - 24, ground - 15)
 
 
 def rows(pixels, tints, backdrop='00000000', scale=1, width=WIDTH, height=HEIGHT):
@@ -277,16 +318,16 @@ def still(name):
 '''
 
 
-def inset(step, width, indent):
+def inset(step, width, indent, fade=FADE):
     """A piece in its place in the sky, as fractions: this way it follows the size of the widget."""
     piece, x, y, wide, tall, _ = step
-    total = width - FADE
+    total = width - fade
 
     def percent(n, up):
         # Just past the exact value: Android truncates, and rounding would shift the piece by one pixel.
         return f'{n / up * 100 + (0.01 if n > 0 else -0.01 if n < 0 else 0):.4f}%'
 
-    x -= FADE
+    x -= fade
     inner = (f'<bitmap android:antialias="false" android:filter="false" android:src="{piece}" />' if piece.startswith('@drawable')
               else f'<color android:color="{piece}" />')
     return (f'<inset{indent} android:insetLeft="{percent(x, total)}" android:insetTop="{percent(y, SKY_HEIGHT)}"'
@@ -328,6 +369,15 @@ def icon(res):
     layer('icon_monochrome', lanyard | clock, dict(K='ffffffff', C='ffffffff', Y='ffffff99'), '00000000')
 
 
+def write_motion(res, motion, movements, width, fade=FADE):
+    steps = '\n'.join(
+        f'    <item android:duration="{p[-1]}">{inset(p, width, "", fade)}</item>' if p[0]
+        else f'    <item android:drawable="@android:color/transparent" android:duration="{p[-1]}" />' for p in movements)
+    (res / 'drawable' / f'{motion}.xml').write_text(HEADER.format('A piece of sky that moves one pixel at a time.') +
+        f'<animation-list xmlns:android="http://schemas.android.com/apk/res/android"\n    android:oneshot="false">\n{steps}\n</animation-list>\n')
+    (res / 'layout' / f'{motion}.xml').write_text(animation(motion))
+
+
 def resources(res):
     icon(res)
     for folder in ('drawable-nodpi', 'drawable-night-nodpi'):
@@ -346,12 +396,7 @@ def resources(res):
                     [rows(pixels, dict(enumerate(tints)), width=width, height=SKY_HEIGHT)])
             (res / 'drawable' / f'sky_{name}_{width}.xml').write_text(still(f'sky_{name}_{width}_0'))
             motion = f'sky_motion_{name}_{width}'
-            steps = '\n'.join(
-                f'    <item android:duration="{p[-1]}">{inset(p, width, "")}</item>' if p[0]
-                else f'    <item android:drawable="@android:color/transparent" android:duration="{p[-1]}" />' for p in movement(name, width, pixels))
-            (res / 'drawable' / f'{motion}.xml').write_text(HEADER.format('A piece of sky that moves one pixel at a time.') +
-                f'<animation-list xmlns:android="http://schemas.android.com/apk/res/android"\n    android:oneshot="false">\n{steps}\n</animation-list>\n')
-            (res / 'layout' / f'{motion}.xml').write_text(animation(motion))
+            write_motion(res, motion, movement(name, width, pixels), width)
     # The loose pieces: in the app the sky is as wide as the screen and is put together there.
     pieces = dict(
         sun=(cutout('sun', 4, 2, 12, 10, '7d95b1'), 'day', 2),
@@ -360,13 +405,25 @@ def resources(res):
         shooting_star=({(0, 0), (1, 0), (2, 1)}, 'evening', 3),
         moon=({(x, y) for x, y in cutout('moon', 18, 3, 29, 15, '1d243b') if x < 8 or y > 6}, 'evening', 2),
     )
+    pieces['clouds'] = (clouds(pieces), 'day', 3)
+    for name in ('sun', 'moon', 'clouds'):
+        (res / 'drawable' / f'sky_{name}.xml').write_text(still(f'sky_piece_{name}'))
+    # The grass thins out downwards, towards the text.
+    fringe = {(x, y): 1 for x in range(PANORAMA) for y in range(3) if (x % 4 != 1, x % 2 == 0, x % 4 == 3)[y]}
+    for name, pixels in panorama(all_poses).items():
+        for folder, tints in zip(('drawable-nodpi', 'drawable-night-nodpi'), SKY_TINTS[name]):
+            png(res / folder / f'sky_{name}_panorama_0.png', [rows(pixels, dict(enumerate(tints)), width=PANORAMA, height=SKY_HEIGHT)])
+            png(res / folder / f'sky_{name}_fringe_0.png', [rows(fringe, dict(enumerate(tints)), width=PANORAMA, height=3)])
+        for part in ('panorama', 'fringe'):
+            (res / 'drawable' / f'sky_{name}_{part}.xml').write_text(still(f'sky_{name}_{part}_0'))
+        write_motion(res, f'sky_motion_{name}_panorama', panorama_movement(name, pixels), PANORAMA, fade=0)
     for i, folder in enumerate(('drawable-nodpi', 'drawable-night-nodpi')):
         for name, (shape, when, tint) in pieces.items():
             if i and len(set(t[tint] for t in SKY_TINTS[when])) == 1:
                 continue  # Same by day and by night: one is enough.
             png(res / folder / f'sky_piece_{name}.png', [rows(
                 dict.fromkeys(shape, 0), {0: SKY_TINTS[when][i][tint]},
-                width=max(x for x, _ in shape) + 1, height=max(y for _, y in shape) + 1)])
+                width=PANORAMA + 2 * CLOUD_SPACING if name == 'clouds' else max(x for x, _ in shape) + 1, height=max(y for _, y in shape) + 1)])
         colors = {f'sky_{q}_{n}': SKY_TINTS[q][i][k] for q in ('day', 'evening') for k, n in enumerate(('background', 'ground'))}
         colors['sky_stars'] = SKY_TINTS['evening'][i][3]
         (res / ('values', 'values-night')[i] / 'sky.xml').write_text(HEADER.format('The colours of the sky.') + '<resources>\n' + ''.join(

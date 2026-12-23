@@ -23,6 +23,9 @@ import kotlinx.coroutines.flow.map
 /** File and keys keep their original Italian names, so the settings already saved on phones stay readable. */
 private val Context.dataStore by preferencesDataStore("impostazioni")
 private val DURATION = intPreferencesKey("durata")
+private val DURATION_BY_DAY = booleanPreferencesKey("durata_per_giorno")
+/** One "FRIDAY=300" for each day that differs. */
+private val DURATIONS = stringSetPreferencesKey("durate_giorni")
 private val HEADS_UP = booleanPreferencesKey("preavviso")
 private val LEAD_MINUTES = intPreferencesKey("anticipo")
 private val LATITUDE = doublePreferencesKey("latitudine")
@@ -45,6 +48,8 @@ class SettingsStore(private val context: Context) {
         val saved = context.dataStore.edit { preferences ->
             val updatedSettings = edit(settings(preferences))
             preferences[DURATION] = updatedSettings.duration
+            preferences[DURATION_BY_DAY] = updatedSettings.durationByDay
+            preferences[DURATIONS] = updatedSettings.durations.map { (day, minutes) -> "$day=$minutes" }.toSet()
             preferences[HEADS_UP] = updatedSettings.headsUp
             preferences[LEAD_MINUTES] = updatedSettings.leadMinutes
             preferences.put(LATITUDE, updatedSettings.office?.latitude)
@@ -73,6 +78,10 @@ private fun settings(preferences: Preferences): AppSettings {
     val longitude = preferences[LONGITUDE]
     return AppSettings(
         duration = preferences[DURATION] ?: defaults.duration,
+        durationByDay = preferences[DURATION_BY_DAY] ?: defaults.durationByDay,
+        durations = preferences[DURATIONS]?.associate {
+            DayOfWeek.valueOf(it.substringBefore('=')) to it.substringAfter('=').toInt()
+        } ?: defaults.durations,
         headsUp = preferences[HEADS_UP] ?: defaults.headsUp,
         leadMinutes = preferences[LEAD_MINUTES] ?: defaults.leadMinutes,
         office = if (latitude != null && longitude != null) Office(latitude, longitude) else null,

@@ -16,6 +16,10 @@ fun hourBank(workdays: List<Workday>) = HourBank(
     toReview = workdays.filter { it.balance != null && it.isEstimated }.map { it.date }.sorted(),
 )
 
+/** Leave is measured against that day's own duration: changing the settings later does not alter the past. */
+fun Workday.withLeave(events: List<CalendarEvent>): Workday =
+    withLeave(absence(events, expectedMinutes + (leave ?: 0))?.minutes ?: 0)
+
 /** Brings the expected duration in line with the [minutes] of leave now in the calendar. */
 fun Workday.withLeave(minutes: Int): Workday =
     if (clockIn == null || leave == null || leave == minutes) {

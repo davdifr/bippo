@@ -1,11 +1,14 @@
 package app.badgecheck
 
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import app.badgecheck.widget.MASCOT_HEIGHT
 import app.badgecheck.widget.MASCOT_WIDTH
+import app.badgecheck.widget.WidgetFormats
 import app.badgecheck.widget.crispSize
 import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MascotTest {
@@ -20,5 +23,16 @@ class MascotTest {
                 assertEquals("$height dp a $density", height * density, high.value * density, MASCOT_HEIGHT / 2f + 0.1f)
             }
         }
+    }
+
+    @Test
+    fun `the 2x2 and 4x2 always get the scene, never a stretched row`() {
+        for (width in 145..900 step 5) for (height in 190..700 step 5) {
+            val format = WidgetFormats.chosen(DpSize(width.dp, height.dp))
+            assertTrue("$width×$height: $format", format.height >= WidgetFormats.SCENE_SMALL.height)
+        }
+        assertEquals(WidgetFormats.SCENE_ROOMY, WidgetFormats.chosen(DpSize(226.dp, 234.dp)))
+        assertEquals(WidgetFormats.ROW_WIDE, WidgetFormats.chosen(DpSize(496.dp, 101.dp)))
+        assertTrue(WidgetFormats.all.size <= 16)
     }
 }

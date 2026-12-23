@@ -68,6 +68,7 @@ import app.badgecheck.duringBackup
 import app.badgecheck.ui.MainActivity
 import app.badgecheck.ui.Palette
 import app.badgecheck.ui.Screen
+import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
 
@@ -80,23 +81,35 @@ private object WidgetColors {
     val accent = ColorProvider(Palette.pink, Palette.nightPink)
 }
 
-/** The planned formats. The system uses the largest that fits the space given by the Home screen. */
+/**
+ * The planned formats: at most 16, a limit of the system. Below 110dp of height the layout is a row; the tall
+ * ones are close together because the system uses the one nearest to the space given by the Home screen, not
+ * the largest: with none nearby, a 4×2 would get a row stretched in height.
+ */
 internal object WidgetFormats {
     val MINIMUM = DpSize(110.dp, 40.dp)
-    val SQUARE = DpSize(110.dp, 110.dp)
-    val SQUARE_TALL = DpSize(110.dp, 170.dp)
-    val SQUARE_MASCOT = DpSize(145.dp, 150.dp)
-    val SQUARE_ROOMY = DpSize(170.dp, 170.dp)
     val ROW = DpSize(230.dp, 40.dp)
     val ROW_MEDIUM = DpSize(320.dp, 40.dp)
     val ROW_MASCOT = DpSize(340.dp, 40.dp)
     val ROW_WIDE = DpSize(370.dp, 40.dp)
+    val SQUARE = DpSize(110.dp, 110.dp)
     val EXPANDED = DpSize(250.dp, 110.dp)
-    val EXPANDED_TALL = DpSize(250.dp, 170.dp)
+    val SCENE_SMALL = DpSize(145.dp, 150.dp)
+    val SCENE_WIDE = DpSize(370.dp, 150.dp)
+    val SCENE_ROOMY = DpSize(180.dp, 225.dp)
     val all = setOf(
-        MINIMUM, SQUARE, SQUARE_TALL, SQUARE_MASCOT, SQUARE_ROOMY,
-        ROW, ROW_MEDIUM, ROW_MASCOT, ROW_WIDE, EXPANDED, EXPANDED_TALL,
+        MINIMUM, ROW, ROW_MEDIUM, ROW_MASCOT, ROW_WIDE, SQUARE, EXPANDED,
+        SCENE_SMALL, DpSize(145.dp, 190.dp), DpSize(180.dp, 180.dp), SCENE_ROOMY,
+        DpSize(250.dp, 150.dp), DpSize(250.dp, 190.dp),
+        SCENE_WIDE, DpSize(370.dp, 190.dp), DpSize(370.dp, 225.dp),
     )
+
+    /** The choice made by the system (RemoteViews): among those that fit, the nearest. */
+    fun chosen(space: DpSize): DpSize = all.filter { it.width <= space.width && it.height <= space.height }.minByOrNull {
+        val wide = (space.width - it.width).value
+        val tall = (space.height - it.height).value
+        wide * wide + tall * tall
+    } ?: MINIMUM
 }
 
 class BadgeWidget : GlanceAppWidget() {
@@ -135,16 +148,15 @@ internal fun WidgetContent(dayView: DayView, week: Summary, hourBank: HourBank, 
         .clickable(actionStartActivity<MainActivity>(actionParametersOf(SCREEN to screen.name)))
     val mascot: @Composable (Dp) -> Unit = { Mascot(mood, animated, it) }
     val scene: @Composable (Int, Dp) -> Unit = { columns, height -> Scene(mood, isDark, animated, columns, height) }
+    val panorama: @Composable (Dp, GlanceModifier) -> Unit = { pixel, place -> Panorama(mood, isDark, animated, pixel, place) }
     // On a day off clocking in is the exception, and clocking out is only needed at the end of the day: until then, no button should call for attention.
     val inviting = !mood.leisure && (dayView.alert || dayView.buttons.none { it.action == BadgeAction.CLOCK_OUT })
     when {
         space.height < WidgetFormats.SQUARE.height ->
             RowLayout(dayView, space.width, inviting, scene, backdrop)
-        space.width < WidgetFormats.EXPANDED.width -> SquareLayout(dayView, space, inviting, mascot, backdrop.padding(12.dp, 10.dp))
-        else -> ExpandedLayout(
-            dayView, week.takeIf { space.height >= WidgetFormats.EXPANDED_TALL.height }, hourBank, inviting, mascot,
-            backdrop.padding(16.dp),
-        )
+        space.height >= WidgetFormats.SCENE_SMALL.height -> SceneLayout(dayView, space, week, hourBank, inviting, panorama, backdrop)
+        space.width < WidgetFormats.EXPANDED.width -> SquareLayout(dayView, inviting, mascot, backdrop.padding(12.dp, 10.dp))
+        else -> ExpandedLayout(dayView, inviting, mascot, backdrop.padding(16.dp))
     }
 }
 
@@ -222,6 +234,55 @@ private fun Scene(mood: Mood, isDark: Boolean, animated: Boolean, columns: Int, 
     Box(GlanceModifier.padding(end = pixel * 2, bottom = pixel)) { Mascot(mood, animated, height, withSky = true) }
 }
 
+/** Columns and rows of the wide sky in tools/mascot.py, with the pieces that stand on their own. */
+private const val PANORAMA = 200
+private const val CLOUD_STRIP = 250
+private const val CLOUD_ROWS = 7
+private const val FRINGE_ROWS = 3
+private const val GROUND_ROWS = 2
+
+/**
+ * The top of the app: sun or moon on the left, the mascot on the right, grass that thins out towards the text.
+ * The sky fills the height left over by the rest; the artwork rests on the ground and is cut on the left and at the top.
+ */
+@Composable
+private fun Panorama(mood: Mood, isDark: Boolean, animated: Boolean, pixel: Dp, modifier: GlanceModifier) {
+    val night = isDark || mood == Mood.NIGHT
+    val sky = GlanceModifier.size(pixel * PANORAMA, pixel * SKY_HEIGHT)
+    val background = ImageProvider(if (night) R.color.sky_evening_background else R.color.sky_day_background)
+    Column(modifier.fillMaxWidth()) {
+        Box(GlanceModifier.fillMaxWidth().defaultWeight().background(background), contentAlignment = Alignment.BottomEnd) {
+            Image(ImageProvider(if (night) R.drawable.sky_evening_panorama else R.drawable.sky_day_panorama), null, sky, ContentScale.FillBounds)
+            if (!night) Celestial(R.drawable.sky_sun, pixel, 8, 8, bottom = 6)
+            if (animated) {
+                val motion = if (night) R.layout.sky_motion_evening_panorama else R.layout.sky_motion_day_panorama
+                AndroidRemoteViews(RemoteViews(LocalContext.current.packageName, motion), sky)
+            } else if (!night) {
+                Box(GlanceModifier.padding(bottom = pixel * (GROUND_ROWS + 20 - CLOUD_ROWS))) {
+                    Image(ImageProvider(R.drawable.sky_clouds), null, GlanceModifier.size(pixel * CLOUD_STRIP, pixel * CLOUD_ROWS), ContentScale.FillBounds)
+                }
+            }
+            // Its own patch of sky keeps the stars out of the crescent.
+            if (night) Celestial(R.drawable.sky_moon, pixel, 11, 12, bottom = 3, GlanceModifier.background(background))
+            Box(GlanceModifier.padding(end = pixel * 3, bottom = pixel)) { Mascot(mood, animated, pixel * MASCOT_HEIGHT, withSky = true) }
+        }
+        Box(GlanceModifier.fillMaxWidth().height(pixel * FRINGE_ROWS), contentAlignment = Alignment.TopEnd) {
+            Image(
+                ImageProvider(if (night) R.drawable.sky_evening_fringe else R.drawable.sky_day_fringe), null,
+                GlanceModifier.size(pixel * PANORAMA, pixel * FRINGE_ROWS), ContentScale.FillBounds,
+            )
+        }
+    }
+}
+
+/** Sun or moon, on the left, [bottom] rows above the grass. */
+@Composable
+private fun Celestial(image: Int, pixel: Dp, columns: Int, rows: Int, bottom: Int, patch: GlanceModifier = GlanceModifier) {
+    Box(GlanceModifier.fillMaxWidth().padding(start = pixel * 3, bottom = pixel * (GROUND_ROWS + bottom)), contentAlignment = Alignment.BottomStart) {
+        Image(ImageProvider(image), null, patch.size(pixel * columns, pixel * rows), ContentScale.FillBounds)
+    }
+}
+
 /** With enlarged fonts the mascot goes first, then the detail: time and buttons must stay whole. */
 private const val ENLARGED = 1.16f
 private const val LARGE = 1.31f
@@ -297,75 +358,150 @@ private fun RowLayout(
     }
 }
 
-/** 2×2: text on top, main button at full width, the others below. */
+/** What the scene needs to look right: rows from the mascot's feet to just above its head, and columns to keep it clear of the sun. */
+private const val SCENE_ROWS = 20
+private const val SCENE_COLUMNS = 35
+private val SMALLEST_PIXEL = 2.dp
+private val LARGEST_PIXEL = 6.5.dp
+
+/** Height of a line of text, with the user's font size. */
 @Composable
-private fun SquareLayout(
+private fun line(sp: Int): Dp = (sp * 1.35f * fontScale).dp
+
+/**
+ * 2×2 and 4×2, like the Today screen: the scene on top, text and buttons below. In the 4×2 they stand side by side.
+ * The text and the buttons take what they need, and the mascot is as large as what is left allows.
+ */
+@Composable
+private fun SceneLayout(
     dayView: DayView,
     space: DpSize,
+    week: Summary,
+    hourBank: HourBank,
     inviting: Boolean,
-    mascot: @Composable (Dp) -> Unit,
+    panorama: @Composable (Dp, GlanceModifier) -> Unit,
     modifier: GlanceModifier,
 ) {
+    val scale = fontScale
+    val beside = space.width >= WidgetFormats.SCENE_WIDE.width
+    val roomy = space.height >= WidgetFormats.SCENE_ROOMY.height
+    val start = dayView.buttons.any { it.action == BadgeAction.REMOTE }
+    // Clock-in and working from home stand side by side, unless there is height to spare.
+    val oneRow = beside || space.width >= WidgetFormats.EXPANDED.width || (start && !roomy)
+    val rows = if (dayView.buttons.isEmpty()) emptyList() else if (oneRow) listOf(dayView.buttons) else {
+        listOf(dayView.buttons.take(1), dayView.buttons.drop(1)).filter { it.isNotEmpty() }
+    }
+    val stacked = !beside && roomy && rows.size == 1 && dayView.highlight != null
+    // "Assente, Ferie" is longer than two times: in the narrow 2×2 it takes two lines.
+    val longTitle = !beside && rows.isEmpty() && !dayView.isClosed
+    val wrap = longTitle && space.width < 180.dp
+    val fontSize = if (!longTitle && (rows.isEmpty() || (beside && rows[0].size == 1))) 22 else 19
+    // In the smallest 2×2 two full rows would push the text out.
+    val low = rows.size > 1 && space.height < 180.dp
+    val buttonsHeight = if (rows.isEmpty()) 0.dp else if (low) 42.dp + 6.dp + 38.dp else 48.dp * rows.size + 6.dp * (rows.size - 1)
+    val title = if (stacked) line(13) + line(24) else line(fontSize) * (if (wrap) 2 else 1)
+    // The short 2×2 with a button leaves out the detail, or the mascot would shrink to nothing.
+    val withDetail = scale < HUGE && rows.size < 2 && (beside || rows.isEmpty() || space.height >= 180.dp)
+    val texts = title + if (withDetail) line(13) else 0.dp
+    val withWeek = beside && space.height >= 190.dp && scale < LARGE
+    val padding = if (beside) 18.dp else 14.dp
+    val below = (if (beside) maxOf(texts, buttonsHeight) else texts + buttonsHeight + if (rows.isEmpty()) 0.dp else 8.dp) +
+        (if (withWeek) line(13) + 8.dp else 0.dp) + 4.dp + padding
+    // With huge fonts and two rows of buttons the text goes: the buttons tell the status.
+    val withText = below <= space.height
+    val pixel = minOf((space.height - below) / SCENE_ROWS, space.width / SCENE_COLUMNS, LARGEST_PIXEL)
+    val withScene = pixel >= SMALLEST_PIXEL
+
+    @Composable
+    fun Buttons(buttons: List<DayButton>, first: Boolean, modifier: GlanceModifier) = Row(modifier) {
+        buttons.forEachIndexed { index, button ->
+            if (index > 0) Spacer(GlanceModifier.width(6.dp))
+            val snooze = button.action.snoozeMinutes != null
+            val width = when {
+                beside -> GlanceModifier.width((if (snooze) 48.dp else 92.dp) * (1f + (scale - 1f).coerceAtLeast(0f) * 0.4f))
+                // Next to the main button the snooze ones stay small.
+                snooze && first -> GlanceModifier.width(48.dp)
+                else -> GlanceModifier.defaultWeight()
+            }
+            val label = if (button.action == BadgeAction.REMOTE && oneRow) "Da casa" else button.label
+            WidgetButton(button, first && index == 0 && inviting, width, if (!low) 48.dp else if (first) 42.dp else 38.dp, label)
+        }
+    }
+
+    Column(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (withScene) {
+            val density = LocalContext.current.resources.displayMetrics.density
+            panorama((floor(pixel.value * density) / density).dp, GlanceModifier.defaultWeight())
+        }
+        Column(GlanceModifier.fillMaxWidth().padding(padding, 4.dp, padding, padding)) {
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (withText) {
+                    val brief = !beside || rows.isNotEmpty() && (rows[0].size > 1 || scale >= ENLARGED)
+                    WidgetTexts(dayView, brief, withDetail, fontSize.sp, GlanceModifier.defaultWeight(), stacked, wrap, briefFontSize = fontSize.sp)
+                    if (!withDetail && dayView.alert && scale < LARGE) Text(dayView.shortDetail.orEmpty(), maxLines = 1, style = TextStyle(WidgetColors.secondary, 13.sp))
+                }
+                if (beside) rows.forEach { Buttons(it, true, GlanceModifier) }
+            }
+            if (!beside) {
+                rows.forEachIndexed { index, buttons ->
+                    Spacer(GlanceModifier.height(if (index == 0) 8.dp else 6.dp))
+                    Buttons(buttons, index == 0, GlanceModifier.fillMaxWidth())
+                }
+            }
+            if (withWeek) {
+                Spacer(GlanceModifier.height(8.dp))
+                Text("Settimana ${duration(week.minutes)}, contatore ${hourBank.text}", maxLines = 1, style = TextStyle(WidgetColors.secondary, 13.sp))
+            }
+        }
+    }
+}
+
+/** A 2×2 too low for the scene: text on top, main button at full width, the others below. */
+@Composable
+private fun SquareLayout(dayView: DayView, inviting: Boolean, mascot: @Composable (Dp) -> Unit, modifier: GlanceModifier) {
     val primary = dayView.buttons.firstOrNull()
     val scale = fontScale
     val others = dayView.buttons.drop(1).take(if (scale < HUGE) 3 else 2)
-    val withMascot = space.width >= WidgetFormats.SQUARE_MASCOT.width && space.height >= WidgetFormats.SQUARE_MASCOT.height
-    // Two rows of buttons in a short 2×2 leave room for a single line of text.
-    val detail = if (scale >= ENLARGED) others.isEmpty() && scale < HUGE else others.isEmpty() || space.height >= WidgetFormats.SQUARE_TALL.height || (withMascot && dayView.alert)
-    val roomy = space.width >= WidgetFormats.SQUARE_ROOMY.width && space.height >= WidgetFormats.SQUARE_ROOMY.height
-    // Two rows of buttons and huge fonts leave no room for the text: the buttons tell the status.
+    // Two rows of buttons leave room for a single line of text; with huge fonts not even that, and the buttons tell the status.
+    val detail = others.isEmpty() && scale < HUGE
     val buttonsOnly = scale >= HUGE && others.any { it.action == BadgeAction.REMOTE }
     if (primary == null) {
         Column(modifier, verticalAlignment = Alignment.CenterVertically) {
-            val fontSize = if (withMascot) 19.sp else 16.sp
-            WidgetTexts(dayView, true, true, fontSize, GlanceModifier.fillMaxWidth(), wrap = true, briefFontSize = fontSize)
+            WidgetTexts(dayView, true, true, 16.sp, GlanceModifier.fillMaxWidth(), wrap = true)
             if (scale < HUGE) {
                 Spacer(GlanceModifier.height(6.dp))
-                Box(GlanceModifier.fillMaxWidth(), contentAlignment = Alignment.BottomEnd) { mascot(if (withMascot) 76.dp else 38.dp) }
+                Box(GlanceModifier.fillMaxWidth(), contentAlignment = Alignment.BottomEnd) { mascot(38.dp) }
             }
         }
         return
     }
     Column(modifier, verticalAlignment = Alignment.CenterVertically) {
         if (!buttonsOnly) {
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                WidgetTexts(dayView, true, detail, if (withMascot) 19.sp else 16.sp, GlanceModifier.defaultWeight(), stacked = true)
-                if (withMascot && scale < ENLARGED) {
-                    if (roomy) Spacer(GlanceModifier.width(6.dp))
-                    mascot(if (others.isEmpty()) (if (roomy) 48.dp else 36.dp) else (if (roomy) 36.dp else 30.dp))
-                }
-            }
+            WidgetTexts(dayView, true, detail, 16.sp, GlanceModifier.fillMaxWidth(), stacked = true)
             Spacer(GlanceModifier.height(6.dp))
         }
-        WidgetButton(primary, inviting, GlanceModifier.fillMaxWidth(), if (roomy || others.isEmpty()) 48.dp else 42.dp)
+        WidgetButton(primary, inviting, GlanceModifier.fillMaxWidth(), if (others.isEmpty()) 48.dp else 42.dp)
         if (others.isNotEmpty()) {
             Spacer(GlanceModifier.height(6.dp))
             Row(GlanceModifier.fillMaxWidth()) {
                 others.forEachIndexed { index, button ->
                     if (index > 0) Spacer(GlanceModifier.width(4.dp))
                     val label = if (button.action == BadgeAction.REMOTE && scale >= ENLARGED) "Da casa" else button.label
-                    WidgetButton(button, false, GlanceModifier.defaultWeight(), if (roomy) 48.dp else 38.dp, label)
+                    WidgetButton(button, false, GlanceModifier.defaultWeight(), 38.dp, label)
                 }
             }
         }
     }
 }
 
-/** Above this size there is room for the full texts and, in height, for the week. */
+/** Wide but too low for the scene: there is room for the full texts. */
 @Composable
-private fun ExpandedLayout(
-    dayView: DayView,
-    week: Summary?,
-    hourBank: HourBank,
-    inviting: Boolean,
-    mascot: @Composable (Dp) -> Unit,
-    modifier: GlanceModifier,
-) {
+private fun ExpandedLayout(dayView: DayView, inviting: Boolean, mascot: @Composable (Dp) -> Unit, modifier: GlanceModifier) {
     val scale = fontScale
     Column(modifier, verticalAlignment = Alignment.CenterVertically) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             WidgetTexts(dayView, false, scale < HUGE, 22.sp, GlanceModifier.defaultWeight())
-            if (dayView.buttons.isEmpty() || scale < LARGE) mascot(if (dayView.buttons.isEmpty()) 76.dp else if (week != null) 56.dp else 48.dp)
+            if (dayView.buttons.isEmpty() || scale < LARGE) mascot(if (dayView.buttons.isEmpty()) 76.dp else 48.dp)
         }
         if (dayView.buttons.isNotEmpty()) Spacer(GlanceModifier.height(6.dp))
         Row(GlanceModifier.fillMaxWidth()) {
@@ -374,14 +510,6 @@ private fun ExpandedLayout(
                 val width = GlanceModifier.run { if (button.action.snoozeMinutes != null) width(48.dp) else defaultWeight() }
                 WidgetButton(button, index == 0 && inviting, width, 48.dp)
             }
-        }
-        if (week != null) {
-            Spacer(GlanceModifier.height(10.dp))
-            Text(
-                "Settimana ${duration(week.minutes)}, contatore ${hourBank.text}",
-                maxLines = 1,
-                style = TextStyle(WidgetColors.secondary, 13.sp),
-            )
         }
     }
 }

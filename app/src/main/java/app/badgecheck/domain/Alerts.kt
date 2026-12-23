@@ -17,6 +17,10 @@ data class Office(val latitude: Double, val longitude: Double)
 
 data class AppSettings(
     val duration: Int = DEFAULT_DURATION,
+    /** Whether [durations] applies. Turning it off keeps the values, so turning it back on loses nothing. */
+    val durationByDay: Boolean = false,
+    /** Only the days that differ from [duration]. */
+    val durations: Map<DayOfWeek, Int> = emptyMap(),
     val headsUp: Boolean = true,
     val leadMinutes: Int = 5,
     val office: Office? = null,
@@ -29,6 +33,13 @@ data class AppSettings(
     /** Account and name of the same calendar: the id changes from one phone to another. */
     val calendarKey: String? = null,
 ) {
+    fun durationOn(day: DayOfWeek): Int = durations[day]?.takeIf { durationByDay } ?: duration
+
+    fun durationOn(date: LocalDate): Int = durationOn(date.dayOfWeek)
+
+    fun withDuration(day: DayOfWeek, minutes: Int): AppSettings =
+        copy(durations = if (minutes == duration) durations - day else durations + (day to minutes))
+
     fun isWorkingDay(date: LocalDate): Boolean = date.dayOfWeek in workingDays && publicHoliday(date) == null
 }
 
