@@ -48,6 +48,13 @@ minuti. Alle dieci di sera va a dormire. Dietro di lei il cielo segue alba e tra
 <img src="images/mascot.png" width="600" alt="Tutte le pose della mascotte">
 </div>
 
+Ognuno ha la sua: al primo avvio Bippo ne sorteggia una tra sessanta, dieci colori per sei tipi di segni, e da lì in poi resta
+quella. Chi usava già l'app tiene la viola. Dalle impostazioni se ne può incontrare un'altra.
+
+<div align="center">
+<img src="images/mascots.png" width="600" alt="Dodici delle sessanta mascotte, di colori diversi e con strisce, macchie, mascherina o pancia chiara">
+</div>
+
 Toccala e risponde con due saltelli. Ma se dorme, meglio lasciarla stare:
 
 <div align="center">
@@ -114,7 +121,7 @@ Kotlin, Jetpack Compose, Glance per il widget, Room e DataStore per i dati. Il c
 | `office/` | Il perimetro della sede. |
 | `widget/` | Il widget. In debug `GalleryActivity` ne mostra tutti gli stati. |
 | `ui/` | Le schermate. `Scene.kt` disegna il cielo e fa reagire la mascotte. |
-| `tools/` | `mascot.py` trasforma i disegni di `spritecook/` nelle immagini e nelle animazioni dell'app. |
+| `tools/` | `mascot.py` trasforma i disegni di `spritecook/` nelle immagini e nelle animazioni dell'app. Colori e segni delle mascotte sono in `COATS`, `MARKS` e `markings()`, nello stesso ordine di `domain/Mascot.kt`. |
 
 Il codice è in inglese, i testi dell'app in italiano. Tre cose da sapere prima di metterci mano:
 

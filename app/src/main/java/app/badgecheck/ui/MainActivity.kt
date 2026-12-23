@@ -134,7 +134,7 @@ private fun App(request: Screen?, onOpened: () -> Unit) {
             val mood = currentMood(time)
             // On a short screen, such as a phone held sideways, the mascot would steal room from the buttons.
             val short = LocalWindowInfo.current.containerDpSize.height < 480.dp
-            Scene(mood, time, withMascot = onToday && !short, short, TODAY_COLUMN)
+            Scene(mood, currentMascot(), time, withMascot = onToday && !short, short, TODAY_COLUMN)
             Column(Modifier.weight(1f).padding(margins).consumeWindowInsets(insets)) {
                 when {
                     guide -> GuideScreen(onClose = ::closeGuide)

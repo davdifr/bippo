@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -202,6 +203,9 @@ class TimeClock(
         if (before.office != after.office || before.radius != after.radius) geofence.activate(after)
         sync()
     }
+
+    /** Only has an effect the first time: from then on the mascot stays the same. */
+    suspend fun assignMascot() = settings.assignMascot(hasHistory = db.workdays().all().first().isNotEmpty())
 
     suspend fun activatePerimeter() = geofence.activate(settings.read())
 

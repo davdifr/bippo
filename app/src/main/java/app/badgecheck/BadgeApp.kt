@@ -30,7 +30,10 @@ class BadgeApp : Application() {
     override fun onCreate() {
         super.onCreate()
         // Also covers a forced stop, which clears the alarms without notice.
-        scope.launch { timeClock.sync() }
+        scope.launch {
+            timeClock.assignMascot()
+            timeClock.sync()
+        }
     }
 }
 

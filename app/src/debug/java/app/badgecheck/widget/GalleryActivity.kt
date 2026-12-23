@@ -31,6 +31,7 @@ import app.badgecheck.domain.AppSettings
 import app.badgecheck.domain.BadgeAction
 import app.badgecheck.domain.DayView
 import app.badgecheck.domain.HourBank
+import app.badgecheck.domain.MascotLook
 import app.badgecheck.domain.Mood
 import app.badgecheck.domain.Origin
 import app.badgecheck.domain.Summary
@@ -60,8 +61,13 @@ class GalleryActivity : ComponentActivity() {
         }
         val size = DpSize(intent.getIntExtra("width", 190).dp, intent.getIntExtra("height", 150).dp)
         val format = WidgetFormats.chosen(size)
+        val first = intent.getIntExtra("mascot", 0)
+        val animated = !intent.getBooleanExtra("still", false)
         lifecycleScope.launch {
-            val samples = states().map { (dayView, mood, isDark) -> Sample(dayView, mood, isDark).compose(this@GalleryActivity, size = format) }
+            val samples = states().mapIndexed { n, (dayView, mood, isDark) ->
+                // Steps of 7 go through every coat and marking.
+                Sample(dayView, mood, isDark, MascotLook.all[(first + n * 7) % MascotLook.all.size], animated).compose(this@GalleryActivity, size = format)
+            }
             setContent {
                 FlowRow(
                     Modifier.fillMaxSize().background(Color(0xFF3A4A5A)).verticalScroll(rememberScrollState()).padding(12.dp, 48.dp),
@@ -106,10 +112,10 @@ class GalleryActivity : ComponentActivity() {
     }
 }
 
-private class Sample(private val dayView: DayView, private val mood: Mood, private val isDark: Boolean) : GlanceAppWidget() {
+private class Sample(private val dayView: DayView, private val mood: Mood, private val isDark: Boolean, private val look: MascotLook, private val animated: Boolean) : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) = provideContent {
-        WidgetContent(dayView, Summary(3, 1, 0, 1055, 25), HourBank(45, emptyList()), mood, isDark)
+        WidgetContent(dayView, Summary(3, 1, 0, 1055, 25), HourBank(45, emptyList()), mood, isDark, look, animated)
     }
 }

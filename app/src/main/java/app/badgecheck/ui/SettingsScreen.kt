@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.badgecheck.badgeApp
 import app.badgecheck.domain.AppSettings
+import app.badgecheck.domain.MascotLook
 import app.badgecheck.domain.duration
 import app.badgecheck.domain.text
 import java.time.DayOfWeek
@@ -157,6 +159,7 @@ private fun ScheduleSection(prefs: AppSettings, onUpdate: ((AppSettings) -> AppS
         }
     }
     SectionCard {
+        prefs.mascot?.let { look -> MascotSection(look) { onUpdate { it.copy(mascot = it.mascot?.another()) } } }
         SwitchRow("Mascotte in pausa pranzo", prefs.lunch) { active -> onUpdate { it.copy(lunch = active) } }
         if (prefs.lunch) {
             Stepper(
@@ -168,6 +171,34 @@ private fun ScheduleSection(prefs: AppSettings, onUpdate: ((AppSettings) -> AppS
                 prefs.lunchEnd.text(), prefs.lunchEnd.minutes, prefs.lunchStart.minutes + LUNCH_SHORTEST..LUNCH_LAST, step = 15,
             ) { minutes -> onUpdate { it.copy(lunchEnd = timeAt(minutes)) } }
         }
+    }
+}
+
+/** The mascot of this phone. Changing it asks first: chances are the old one never comes back. */
+@Composable
+private fun MascotSection(look: MascotLook, onAnother: () -> Unit) {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text("La tua mascotte", style = MaterialTheme.typography.titleMedium)
+            Text(look.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        MascotPortrait(look, 4.dp)
+    }
+    SecondaryButton("Incontra un’altra mascotte", Modifier.fillMaxWidth()) { asking = true }
+    if (asking) {
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text("Cambiare mascotte?") },
+            text = { Text("Ne arriva un’altra a caso, nell’app e nei widget. Quella di adesso potrebbe non tornare più.") },
+            confirmButton = {
+                TextButton({
+                    asking = false
+                    onAnother()
+                }) { Text("Cambia") }
+            },
+            dismissButton = { TextButton({ asking = false }) { Text("Tieni questa") } },
+        )
     }
 }
 

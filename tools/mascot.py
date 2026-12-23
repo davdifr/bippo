@@ -56,8 +56,14 @@ BURGERS = (('.BBBBB.', 'BSBBSBB', 'GGGGGGG', 'MYYMMYM', '.BBBBB.'),
 DRINK = ('..T..', '..T..', 'HHHHH', '.TTT.', '.HHH.', '.TTT.', '.TTT.')
 SIP = ('TTT...', '.HHHHH', '..TTT.', '..HHH.', '..TTT.')
 
-# The pose shown to whoever turned animations off.
-STILL = dict.fromkeys(STATES, 0)
+# Poses shown on their own, besides the first, which stands in for the animation when those are turned off: the reactions in Scene.kt.
+ALONE = dict(greeting=(0, 2), lunch=(0, 3), ball=(0, 2), coffee=(0, 2), game=(0, 5), drawing=(0, 5), book=(0, 4), headphones=(0, 3), annoyed=(0, 1, 2))
+# The coats, in the order of MascotColor.kt: body in the light theme; the dark one is a little lighter.
+# They keep clear of sky, grass and the objects the mascot holds. Pink is not used: in the app it means clock-out.
+COATS = dict(violet=(LIGHT['C'], DARK['C']), blue='5aaee6', teal='3fa9a5', mint='5cc9a0', olive='94a544', cream='ead3a4',
+             apricot='f7a878', terracotta='cf7350', cocoa='9a6a55', taupe='a89f97')
+# The markings, in the order of MascotMark, and the shade of the coat each one takes.
+MARKS = dict(plain=None, ears='dark', belly='light', stripes='dark', patches='spot', mask='light')
 
 # The sky of the 4×1: three widths, depending on how many buttons there are. It is taller than the widget, which shows its lower part.
 SKIES = dict(day='ball coffee lunch book game drawing headphones greeting work', evening='party coffee lunch book game drawing headphones greeting work', night='sleep')
@@ -170,6 +176,48 @@ def colors_of(state):
     """The colours of a state, for light and dark theme."""
     own = LUNCH if state == 'lunch' else [{'Y': color} for color in ACCESSORIES[state]] if state in ACCESSORIES else ({}, {})
     return [base | colors for base, colors in zip((LIGHT, DARK), own)]
+
+
+def mix(color, other, amount):
+    return ''.join(f'{round(a + (b - a) * amount):02x}' for a, b in zip(bytes.fromhex(color), bytes.fromhex(other)))
+
+
+def coat(name):
+    """Body and shades of a coat, for light and dark theme. The patch around the eye is fainter, or the eye would get lost."""
+    given = COATS[name]
+    body, lighter = given if isinstance(given, tuple) else (given, mix(given, 'ffffff', 0.12))
+    shades = dict(dark=mix(body, LIGHT['K'], 0.36), spot=mix(body, LIGHT['K'], 0.22), light=mix(body, 'ffffff', 0.6))
+    return dict(body=body) | shades, dict(body=lighter) | shades
+
+
+def markings(state, frames):
+    """The pixels of each marking on every pose. They hang from the ears, not from the eyes: a blink must not move them."""
+    def landmarks(pixels):
+        body = {p for p, c in pixels.items() if c == 'C'}
+        top = min(y for _, y in body)
+        eyes = [(x, y) for (x, y), c in pixels.items() if c == 'K' and y < top + 8
+                and any(pixels.get((x + a, y + b)) == 'C' for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+        return body, top, min(x for x, _ in eyes), max(x for x, _ in eyes), min(y for _, y in eyes) - top, max(y for _, y in eyes) - top
+
+    _, _, first_left, first_right, eye_top, eye_bottom = landmarks(frames[0])
+    half, lying = (first_right - first_left) // 2, state in ('sleep', 'night', 'annoyed')
+    result = []
+    for pixels in frames:
+        body, top, left, right, _, _ = landmarks(pixels)
+        # With the ball in front of an eye, the other one is enough.
+        center = (left + right) // 2 if right - left >= half else right - half
+        l, r, above, below, ground = center - half, center + half, top + eye_top, top + eye_bottom, max(y for _, y in body)
+        tests = dict(
+            plain=lambda x, y: False,
+            ears=lambda x, y: y <= top + 1 and x <= r + 4 or x > r + 6 and (y >= ground if lying else y < above),
+            belly=lambda x, y: y >= below + 2 and abs(x - center) <= (3 if y > below + 2 else 2),
+            stripes=lambda x, y: y in (top + 2, top + 3) and x - center in (-1, 1, 3) or r + 3 <= x <= r + 6 and y in ((below,) if lying else (below + 1, below + 3)),
+            patches=lambda x, y: r - 1 <= x <= r + 2 and above - 1 <= y <= below + 1 or r + 1 <= x <= r + 4 and below + 3 <= y <= below + 4
+                or x <= l and above - 3 <= y <= above - 2,
+            mask=lambda x, y: l - 1 <= x <= r + 1 and above - 1 <= y <= below + 1 or l <= x <= r and y == below + 2,
+        )
+        result.append({mark: {p for p in body if test(*p)} for mark, test in tests.items()})
+    return result
 
 
 def poses():
@@ -360,6 +408,11 @@ HEADER = '''<?xml version="1.0" encoding="utf-8"?>
 '''
 
 
+def bitmap(name, tint=''):
+    """Unfiltered, so the pixels stay crisp. The tint is a colour of the coat, set by the theme of whoever shows it."""
+    return f'<bitmap android:antialias="false" android:filter="false" android:src="@drawable/{name}"' + (f' android:tint="?attr/{tint}"' if tint else '') + ' />'
+
+
 def still(name):
     return HEADER.format('Unfiltered, so the pixels stay crisp.') + f'''<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
     android:antialias="false"
@@ -493,23 +546,73 @@ def resources(res):
 </animation-list>
 ''')
     (res / 'layout' / 'sky_confetti.xml').write_text(animation('sky_confetti'))
+    mascot(res, all_poses)
+
+
+def mascot(res, all_poses):
+    """Three layers per pose: body and marking in white, tinted by the coat, and the rest in its own colours.
+
+    A widget sees one coat through one layout per colour: its theme sets the tints, and the layout of the state goes inside."""
+    android = 'xmlns:android="http://schemas.android.com/apk/res/android"'
+    white, arrays = dict(C='ffffff'), []
     for state, frames in all_poses.items():
-        light, dark = colors_of(state)
+        marked = markings(state, frames)
         for n, pixels in enumerate(frames):
-            png(res / 'drawable-nodpi' / f'mascot_{state}_{n}.png', [rows(pixels, light)])
-            png(res / 'drawable-night-nodpi' / f'mascot_{state}_{n}.png', [rows(pixels, dark)])
+            pose = f'mascot_{state}_{n}'
+            details = {p: c for p, c in pixels.items() if c != 'C'}
+            light, dark = [rows(details, tints) for tints in colors_of(state)]
+            png(res / 'drawable-nodpi' / f'{pose}_details.png', [light])
+            if dark != light:
+                png(res / 'drawable-night-nodpi' / f'{pose}_details.png', [dark])
+            png(res / 'drawable-nodpi' / f'{pose}_body.png', [rows({p: 'C' for p, c in pixels.items() if c == 'C'}, white)])
+            for mark, shade in MARKS.items():
+                layers = [bitmap(f'{pose}_body', 'mascotBody')]
+                if marked[n][mark]:
+                    png(res / 'drawable-nodpi' / f'{pose}_{mark}_mark.png', [rows(dict.fromkeys(marked[n][mark], 'C'), white)])
+                    layers.append(bitmap(f'{pose}_{mark}_mark', f'mascot{shade.capitalize()}'))
+                layers.append(bitmap(f'{pose}_details'))
+                (res / 'drawable' / f'{pose}_{mark}.xml').write_text(HEADER.format('Body, marking and the rest.') + f'<layer-list {android}>\n' + ''.join(
+                    f'    <item>{layer}</item>\n' for layer in layers) + '</layer-list>\n')
+            if n in ALONE.get(state, (0,)):
+                arrays.append((pose, 'drawable', pose))
         if state not in STATES:
             continue
-        images = '\n'.join(f'''    <item android:duration="{ms}">
-        <bitmap android:antialias="false" android:filter="false" android:src="@drawable/mascot_{state}_{n}" />
-    </item>''' for n, ms in shots(state))
-        (res / 'drawable' / f'mascot_{state}.xml').write_text(HEADER.format('Unfiltered, so the pixels stay crisp.') + f'''<animation-list xmlns:android="http://schemas.android.com/apk/res/android"
-    android:oneshot="false">
-{images}
-</animation-list>
+        for mark in MARKS:
+            items = '\n'.join(f'    <item android:drawable="@drawable/mascot_{state}_{n}_{mark}" android:duration="{ms}" />' for n, ms in shots(state))
+            (res / 'drawable' / f'mascot_{state}_{mark}.xml').write_text(
+                HEADER.format('One loop of the animation.') + f'<animation-list {android}\n    android:oneshot="false">\n{items}\n</animation-list>\n')
+            (res / 'layout' / f'mascot_{state}_{mark}.xml').write_text(animation(f'mascot_{state}_{mark}'))
+        arrays += [(f'mascot_{state}', 'drawable', f'mascot_{state}'), (f'mascot_{state}_layouts', 'layout', f'mascot_{state}')]
+    for name in COATS:
+        (res / 'layout' / f'mascot_coat_{name}.xml').write_text(HEADER.format('The coat: whatever is shown inside takes its colours.') + f'''<FrameLayout {android}
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:importantForAccessibility="noHideDescendants"
+    android:theme="@style/Mascot.{name.capitalize()}">
+
+    <ViewStub
+        android:id="@+id/mascot_animated"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <ImageView
+        android:id="@+id/mascot_still"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY" />
+</FrameLayout>
 ''')
-        (res / 'drawable' / f'mascot_{state}_still.xml').write_text(still(f'mascot_{state}_{STILL[state]}'))
-        (res / 'layout' / f'mascot_{state}.xml').write_text(animation(f'mascot_{state}'))
+    parts = ('body', 'dark', 'spot', 'light')
+    for i, folder in enumerate(('values', 'values-night')):
+        colors = [(f'mascot_{name}_{part}', coat(name)[i][part]) for name in COATS for part in parts]
+        lines = [f'<color name="{n}">#{t.upper()}</color>' for n, t in colors if not i or n.endswith('_body')]
+        if not i:
+            lines = [f'<attr name="mascot{part.capitalize()}" format="color" />' for part in parts] + lines + ['<style name="Mascot" />']
+            for name in COATS:
+                lines += [f'<style name="Mascot.{name.capitalize()}">'] + [f'    <item name="mascot{part.capitalize()}">@color/mascot_{name}_{part}</item>' for part in parts] + ['</style>']
+            for name, kind, prefix in arrays:
+                lines += [f'<array name="{name}">'] + [f'    <item>@{kind}/{prefix}_{mark}</item>' for mark in MARKS] + ['</array>']
+        (res / folder / 'mascot.xml').write_text(HEADER.format('The coats of the mascot; the arrays follow the order of MascotMark.') + '<resources>\n' + ''.join(f'    {line}\n' for line in lines) + '</resources>\n')
 
 
 if __name__ == '__main__':

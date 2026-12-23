@@ -12,7 +12,11 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.badgecheck.domain.AppSettings
+import app.badgecheck.domain.MascotColor
+import app.badgecheck.domain.MascotLook
+import app.badgecheck.domain.MascotMark
 import app.badgecheck.domain.Office
+import app.badgecheck.domain.firstMascot
 import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -37,6 +41,8 @@ private val MORNING_TIME = stringPreferencesKey("ora_mattina")
 private val LUNCH = booleanPreferencesKey("pranzo")
 private val LUNCH_START = stringPreferencesKey("pranzo_inizio")
 private val LUNCH_END = stringPreferencesKey("pranzo_fine")
+/** Like "TERRACOTTA STRIPES". */
+private val MASCOT = stringPreferencesKey("mascotte")
 private val CALENDAR = longPreferencesKey("calendario")
 private val CALENDAR_KEY = stringPreferencesKey("calendario_chiave")
 private val ARRIVAL = stringPreferencesKey("arrivo_in_attesa")
@@ -64,10 +70,20 @@ class SettingsStore(private val context: Context) {
             preferences[LUNCH] = updatedSettings.lunch
             preferences[LUNCH_START] = updatedSettings.lunchStart.toString()
             preferences[LUNCH_END] = updatedSettings.lunchEnd.toString()
+            preferences.put(MASCOT, updatedSettings.mascot?.stored)
             preferences.put(CALENDAR, updatedSettings.calendar)
             preferences.put(CALENDAR_KEY, updatedSettings.calendarKey)
         }
         return settings(saved)
+    }
+
+    /** Draws the mascot at the very first start. Any setting already saved, or [hasHistory], means the app was in use before. */
+    suspend fun assignMascot(hasHistory: Boolean) {
+        context.dataStore.edit { preferences ->
+            if (preferences[MASCOT]?.let(::mascot) == null) {
+                preferences[MASCOT] = firstMascot(alreadyInUse = hasHistory || preferences.asMap().isNotEmpty()).stored
+            }
+        }
     }
 
     suspend fun readArrival(): LocalDateTime? =
@@ -76,6 +92,15 @@ class SettingsStore(private val context: Context) {
     suspend fun saveArrival(arrival: LocalDateTime?) {
         context.dataStore.edit { it.put(ARRIVAL, arrival?.toString()) }
     }
+}
+
+private val MascotLook.stored: String get() = "$color $mark"
+
+/** Null if it comes from a newer version that has more of them. */
+private fun mascot(stored: String): MascotLook? {
+    val color = MascotColor.entries.find { it.name == stored.substringBefore(' ') } ?: return null
+    val mark = MascotMark.entries.find { it.name == stored.substringAfter(' ') } ?: return null
+    return MascotLook(color, mark)
 }
 
 private fun settings(preferences: Preferences): AppSettings {
@@ -98,6 +123,7 @@ private fun settings(preferences: Preferences): AppSettings {
         lunch = preferences[LUNCH] ?: defaults.lunch,
         lunchStart = preferences[LUNCH_START]?.let(LocalTime::parse) ?: defaults.lunchStart,
         lunchEnd = preferences[LUNCH_END]?.let(LocalTime::parse) ?: defaults.lunchEnd,
+        mascot = preferences[MASCOT]?.let(::mascot),
         calendar = preferences[CALENDAR],
         calendarKey = preferences[CALENDAR_KEY],
     )

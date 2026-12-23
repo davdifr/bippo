@@ -1,7 +1,8 @@
 package app.badgecheck.ui
 
+import android.content.Context
 import android.graphics.drawable.AnimationDrawable
-import android.graphics.drawable.BitmapDrawable
+import android.view.ContextThemeWrapper
 import android.widget.ImageView
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.clickable
@@ -52,13 +53,18 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import app.badgecheck.R
 import app.badgecheck.animationsEnabled
+import app.badgecheck.badgeApp
+import app.badgecheck.domain.MascotLook
 import app.badgecheck.domain.Mood
 import app.badgecheck.domain.isDark
 import app.badgecheck.widget.MASCOT_HEIGHT
 import app.badgecheck.widget.MASCOT_WIDTH
+import app.badgecheck.widget.pick
+import app.badgecheck.widget.style
 import java.time.LocalDateTime
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -102,7 +108,7 @@ fun currentTime(): LocalDateTime {
 
 /** The widget's sky, at the top of every screen and up under the status bar. The mascot stands above the content, at most [column] wide. */
 @Composable
-fun Scene(mood: Mood?, time: LocalDateTime, withMascot: Boolean, short: Boolean, column: Dp) {
+fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boolean, short: Boolean, column: Dp) {
     val night = isDark(time)
     val darkTheme = isSystemInDarkTheme()
     val window = LocalActivity.current?.window
@@ -163,9 +169,10 @@ fun Scene(mood: Mood?, time: LocalDateTime, withMascot: Boolean, short: Boolean,
                 if (withMascot && fallStep >= 0) grid.confetti(fallStep, columns, groundRow)
             },
         )
-        if (withMascot && mood != null) {
+        if (withMascot && mood != null && look != null) {
             Mascot(
                 mood,
+                look,
                 pixel,
                 Modifier
                     .offset { IntOffset(mascot.x * pixel, topInset + mascot.y * pixel) }
@@ -277,23 +284,46 @@ private class PixelGrid(private val canvas: DrawScope, private val pixel: Int, p
 
 private fun IntRect.inflate(by: Int) = IntRect(left - by, top - by, right + by, bottom + by)
 
-/** Animated, still, and the face it makes when tapped. */
+/** Animated, still, and the face it makes when tapped: each is an array, with one version per marking. */
 private class MascotArt(val animated: Int, val still: Int, val happy: Int)
 
 private val Mood.art: MascotArt
     get() = when (this) {
-        Mood.GREETING -> MascotArt(R.drawable.mascot_greeting, R.drawable.mascot_greeting_still, R.drawable.mascot_greeting_2)
-        Mood.WORK -> MascotArt(R.drawable.mascot_work, R.drawable.mascot_work_still, R.drawable.mascot_work_0)
-        Mood.LUNCH -> MascotArt(R.drawable.mascot_lunch, R.drawable.mascot_lunch_still, R.drawable.mascot_lunch_3)
-        Mood.PARTY -> MascotArt(R.drawable.mascot_party, R.drawable.mascot_party_still, R.drawable.mascot_party_0)
-        Mood.BALL -> MascotArt(R.drawable.mascot_ball, R.drawable.mascot_ball_still, R.drawable.mascot_ball_2)
-        Mood.COFFEE -> MascotArt(R.drawable.mascot_coffee, R.drawable.mascot_coffee_still, R.drawable.mascot_coffee_2)
-        Mood.GAME -> MascotArt(R.drawable.mascot_game, R.drawable.mascot_game_still, R.drawable.mascot_game_5)
-        Mood.DRAWING -> MascotArt(R.drawable.mascot_drawing, R.drawable.mascot_drawing_still, R.drawable.mascot_drawing_5)
-        Mood.BOOK -> MascotArt(R.drawable.mascot_book, R.drawable.mascot_book_still, R.drawable.mascot_book_4)
-        Mood.HEADPHONES -> MascotArt(R.drawable.mascot_headphones, R.drawable.mascot_headphones_still, R.drawable.mascot_headphones_3)
-        Mood.NIGHT -> MascotArt(R.drawable.mascot_sleep, R.drawable.mascot_sleep_still, R.drawable.mascot_annoyed_1)
+        Mood.GREETING -> MascotArt(R.array.mascot_greeting, R.array.mascot_greeting_0, R.array.mascot_greeting_2)
+        Mood.WORK -> MascotArt(R.array.mascot_work, R.array.mascot_work_0, R.array.mascot_work_0)
+        Mood.LUNCH -> MascotArt(R.array.mascot_lunch, R.array.mascot_lunch_0, R.array.mascot_lunch_3)
+        Mood.PARTY -> MascotArt(R.array.mascot_party, R.array.mascot_party_0, R.array.mascot_party_0)
+        Mood.BALL -> MascotArt(R.array.mascot_ball, R.array.mascot_ball_0, R.array.mascot_ball_2)
+        Mood.COFFEE -> MascotArt(R.array.mascot_coffee, R.array.mascot_coffee_0, R.array.mascot_coffee_2)
+        Mood.GAME -> MascotArt(R.array.mascot_game, R.array.mascot_game_0, R.array.mascot_game_5)
+        Mood.DRAWING -> MascotArt(R.array.mascot_drawing, R.array.mascot_drawing_0, R.array.mascot_drawing_5)
+        Mood.BOOK -> MascotArt(R.array.mascot_book, R.array.mascot_book_0, R.array.mascot_book_4)
+        Mood.HEADPHONES -> MascotArt(R.array.mascot_headphones, R.array.mascot_headphones_0, R.array.mascot_headphones_3)
+        Mood.NIGHT -> MascotArt(R.array.mascot_sleep, R.array.mascot_sleep_0, R.array.mascot_annoyed_1)
     }
+
+/** The mascot of this phone; null while the settings are loading. */
+@Composable
+fun currentMascot(): MascotLook? {
+    val app = LocalContext.current.badgeApp
+    val prefs by app.settings.flow.collectAsStateWithLifecycle(null)
+    return prefs?.mascot
+}
+
+/** The mascot standing still and waving, [pixel] for each one of the artwork. */
+@Composable
+fun MascotPortrait(look: MascotLook, pixel: Dp) = key(look) {
+    AndroidView(
+        { mascotView(it, look).apply { setImageResource(look.mark.pick(context, R.array.mascot_greeting_0)) } },
+        Modifier.size(pixel * MASCOT_WIDTH, pixel * MASCOT_HEIGHT),
+    )
+}
+
+/** Its theme gives the art the colours of the coat. */
+private fun mascotView(context: Context, look: MascotLook) = ImageView(ContextThemeWrapper(context, look.color.style)).apply {
+    scaleType = ImageView.ScaleType.FIT_XY
+    importantForAccessibility = ImageView.IMPORTANT_FOR_ACCESSIBILITY_NO
+}
 
 /** Two hops: how many pixels up, and for how many milliseconds. */
 private val HOPS = listOf(1 to 60, 2 to 60, 3 to 120, 2 to 60, 1 to 60, 0 to 140)
@@ -302,19 +332,19 @@ private class Pose(val drawing: Int, val duration: Long, val side: Int = 0)
 
 /** A sleeper does not want to be bothered: a dirty look, a shake, the pulsing anger mark, and back to sleep. */
 private val ANNOYANCE = buildList {
-    add(Pose(R.drawable.mascot_annoyed_0, 500))
-    for (side in listOf(-1, 1, -1, 1)) add(Pose(R.drawable.mascot_annoyed_1, 70, side))
+    add(Pose(R.array.mascot_annoyed_0, 500))
+    for (side in listOf(-1, 1, -1, 1)) add(Pose(R.array.mascot_annoyed_1, 70, side))
     repeat(3) {
-        add(Pose(R.drawable.mascot_annoyed_1, 300))
-        add(Pose(R.drawable.mascot_annoyed_2, 220))
+        add(Pose(R.array.mascot_annoyed_1, 300))
+        add(Pose(R.array.mascot_annoyed_2, 220))
     }
-    add(Pose(R.drawable.mascot_annoyed_0, 700))
+    add(Pose(R.array.mascot_annoyed_0, 700))
 }
 
 /** The same animations as the widget, still when they are turned off system-wide. It reacts when tapped. */
 @Composable
-private fun Mascot(mood: Mood, pixel: Int, modifier: Modifier) {
-    key(mood) {
+private fun Mascot(mood: Mood, look: MascotLook, pixel: Int, modifier: Modifier) {
+    key(mood, look) {
         val art = mood.art
         val animations = LocalContext.current.animationsEnabled
         val normalImage = if (animations) art.animated else art.still
@@ -349,12 +379,7 @@ private fun Mascot(mood: Mood, pixel: Int, modifier: Modifier) {
         }
 
         AndroidView(
-            { viewContext ->
-                ImageView(viewContext).apply {
-                    scaleType = ImageView.ScaleType.FIT_XY
-                    importantForAccessibility = ImageView.IMPORTANT_FOR_ACCESSIBILITY_NO
-                }
-            },
+            { mascotView(it, look) },
             modifier
                 .offset { IntOffset(shift * pixel, -lift * pixel) }
                 .semantics { contentDescription = "Mascotte" }
@@ -368,12 +393,8 @@ private fun Mascot(mood: Mood, pixel: Int, modifier: Modifier) {
             // Reloaded only when it changes: otherwise the animation would restart at every hop.
             if (view.tag != shownImage) {
                 view.tag = shownImage
-                view.setImageResource(shownImage)
-                when (val drawing = view.drawable) {
-                    is AnimationDrawable -> drawing.start()
-                    // Single poses do not declare on their own that their pixels must stay crisp.
-                    is BitmapDrawable -> drawing.isFilterBitmap = false
-                }
+                view.setImageResource(look.mark.pick(view.context, shownImage))
+                (view.drawable as? AnimationDrawable)?.start()
             }
         }
     }
