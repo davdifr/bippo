@@ -157,6 +157,7 @@ private fun currentMood(time: LocalDateTime): Mood? {
     val workday by produceState<Pair<LocalDate, Workday?>?>(null, today) {
         app.timeClock.observe(today).collect { value = today to it }
     }
+    val party by app.timeClock.party.collectAsStateWithLifecycle()
     val loaded = workday?.takeIf { it.first == today } ?: return null
-    return prefs?.let { mood(loaded.second, time, it) }
+    return prefs?.let { mood(loaded.second, time, it, party) }
 }

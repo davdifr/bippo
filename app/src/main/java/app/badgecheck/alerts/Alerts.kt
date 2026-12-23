@@ -63,13 +63,16 @@ class Alerts(private val context: Context) {
         )
     }
 
-    /** The mascot can wait: it does not wake the phone, it updates when the screen comes back on. */
-    fun scheduleMood(moment: LocalDateTime) = alarms.setWindow(
-        AlarmManager.RTC,
-        epochMillis(moment),
-        MOOD_WINDOW_MS,
-        pendingIntent(AlertsReceiver.MOOD),
-    )
+    /** The mascot can wait, unless [onTime]: it does not wake the phone, it updates when the screen comes back on. */
+    @SuppressLint("MissingPermission")
+    fun scheduleMood(moment: LocalDateTime, onTime: Boolean) {
+        val intent = pendingIntent(AlertsReceiver.MOOD)
+        if (onTime && alarms.canScheduleExactAlarms()) {
+            alarms.setExact(AlarmManager.RTC, epochMillis(moment), intent)
+        } else {
+            alarms.setWindow(AlarmManager.RTC, epochMillis(moment), MOOD_WINDOW_MS, intent)
+        }
+    }
 
     fun schedule(moment: LocalDateTime) = alarms.wakeUpAt(epochMillis(moment), pendingIntent(AlertsReceiver.ALARM))
 

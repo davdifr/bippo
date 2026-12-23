@@ -49,6 +49,11 @@ private const val DURATION_TITLE = "Durata della giornata"
 private const val DURATION_NOTE = "Pausa inclusa. Vale dalla prossima entrata."
 private val DURATION_LIMITS = 60..720
 
+/** Lunch, in minutes of the day: the earliest start, the latest end and the shortest it can be. */
+private const val LUNCH_FIRST = 11 * 60
+private const val LUNCH_LAST = 16 * 60
+private const val LUNCH_SHORTEST = 15
+
 @Composable
 fun SettingsScreen(onGuide: () -> Unit) {
     val app = LocalContext.current.badgeApp
@@ -147,8 +152,21 @@ private fun ScheduleSection(prefs: AppSettings, onUpdate: ((AppSettings) -> AppS
         if (prefs.morningQuestion) {
             Stepper(
                 "Ora della domanda", "Solo se non risulta nessuna entrata.",
-                prefs.morningTime.text(), prefs.morningTime.toSecondOfDay() / 60, 300..840,
-            ) { minutes -> onUpdate { it.copy(morningTime = LocalTime.ofSecondOfDay(minutes * 60L)) } }
+                prefs.morningTime.text(), prefs.morningTime.minutes, 300..840,
+            ) { minutes -> onUpdate { it.copy(morningTime = timeAt(minutes)) } }
+        }
+    }
+    SectionCard {
+        SwitchRow("Mascotte in pausa pranzo", prefs.lunch) { active -> onUpdate { it.copy(lunch = active) } }
+        if (prefs.lunch) {
+            Stepper(
+                "Inizio del pranzo", "Solo un’animazione: ore e avvisi non cambiano.",
+                prefs.lunchStart.text(), prefs.lunchStart.minutes, LUNCH_FIRST..prefs.lunchEnd.minutes - LUNCH_SHORTEST, step = 15,
+            ) { minutes -> onUpdate { it.copy(lunchStart = timeAt(minutes)) } }
+            Stepper(
+                "Fine del pranzo", "Poi la mascotte torna al lavoro.",
+                prefs.lunchEnd.text(), prefs.lunchEnd.minutes, prefs.lunchStart.minutes + LUNCH_SHORTEST..LUNCH_LAST, step = 15,
+            ) { minutes -> onUpdate { it.copy(lunchEnd = timeAt(minutes)) } }
         }
     }
 }
@@ -183,6 +201,10 @@ private fun DurationByDay(prefs: AppSettings, onUpdate: ((AppSettings) -> AppSet
         }
     }
 }
+
+private val LocalTime.minutes: Int get() = toSecondOfDay() / 60
+
+private fun timeAt(minutes: Int): LocalTime = LocalTime.ofSecondOfDay(minutes * 60L)
 
 private fun DayOfWeek.fullName() = getDisplayName(TextStyle.FULL, Locale.ITALIAN).capitalized()
 

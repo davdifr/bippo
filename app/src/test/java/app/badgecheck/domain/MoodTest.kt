@@ -11,7 +11,7 @@ class MoodTest {
     private val tuesday = LocalDate.of(2026, 12, 22)
     private val christmas = LocalDate.of(2026, 12, 25)
     private fun at(time: String, date: LocalDate = tuesday) = date.atTime(LocalTime.parse(time))
-    private fun by(workday: Workday?, time: String, date: LocalDate = tuesday) = mood(workday, at(time, date), AppSettings())
+    private fun by(workday: Workday?, time: String, date: LocalDate = tuesday, party: Boolean = false) = mood(workday, at(time, date), AppSettings(), party)
     private val openWorkday = applyAction(BadgeAction.CLOCK_IN, null, at("08:30"))!!
 
     @Test fun `the day goes from good morning to good night`() {
@@ -19,21 +19,20 @@ class MoodTest {
         assertEquals(Mood.NIGHT, by(null, "04:59"))
         assertEquals(Mood.GREETING, by(null, "05:00"))
         assertEquals(Mood.WORK, by(openWorkday, "10:00"))
-        assertEquals(Mood.PARTY, by(closedWorkday, "17:15"))
-        assertEquals(Mood.PARTY, by(closedWorkday, "17:19"))
-        assertTrue(by(closedWorkday, "17:20").leisure)
+        assertEquals(Mood.PARTY, by(closedWorkday, "17:15", party = true))
+        assertTrue(by(closedWorkday, "17:15").leisure)
         assertEquals(Mood.NIGHT, by(closedWorkday, "22:00"))
     }
 
     @Test fun `whoever works late does not sleep`() = assertEquals(Mood.WORK, by(openWorkday, "23:30"))
 
-    @Test fun `the party lasts five minutes, even in the evening, and never comes before the clock-out`() {
+    @Test fun `the party lasts ten seconds, even in the evening, and never comes before the clock-out`() {
         val late = applyAction(BadgeAction.CLOCK_OUT, openWorkday, at("22:30"))
-        assertEquals(Mood.PARTY, by(late, "22:31"))
-        assertEquals(Mood.NIGHT, by(late, "22:35"))
-        assertEquals(at("22:35"), nextMoodChange(at("22:30"), Mood.PARTY))
+        assertEquals(Mood.PARTY, by(late, "22:30", party = true))
+        assertEquals(Mood.NIGHT, by(late, "22:30"))
+        assertEquals(at("22:30").plusSeconds(10), nextMoodChange(at("22:30"), Mood.PARTY, AppSettings(lunch = false)))
         assertTrue(by(late, "18:00").leisure)
-        assertEquals(Mood.WORK, by(openWorkday, "17:15"))
+        assertEquals(Mood.WORK, by(openWorkday, "17:15", party = true))
     }
 
     @Test fun `holidays, vacation and afternoons without a clock-in are free time`() {
@@ -42,20 +41,37 @@ class MoodTest {
         assertTrue(by(null, "14:00").leisure)
     }
 
+    @Test fun `lunch is only for whoever is working, and never hides the clock-out`() {
+        assertEquals(Mood.WORK, by(openWorkday, "12:59"))
+        assertEquals(Mood.LUNCH, by(openWorkday, "13:00"))
+        assertEquals(Mood.LUNCH, by(openWorkday, "13:59"))
+        assertEquals(Mood.WORK, by(openWorkday, "14:00"))
+        assertEquals(Mood.GREETING, by(null, "13:30"))
+        assertTrue(by(null, "13:30", christmas).leisure)
+        val short = applyAction(BadgeAction.CLOCK_IN, null, at("08:30"), 270)!!
+        assertEquals(Mood.WORK, by(short, "13:00"))
+        assertEquals(Mood.WORK, mood(openWorkday, at("13:30"), AppSettings(lunch = false)))
+        val early = AppSettings(lunchStart = LocalTime.of(12, 30), lunchEnd = LocalTime.of(13, 15))
+        assertEquals(Mood.LUNCH, mood(openWorkday, at("12:30"), early))
+        assertEquals(Mood.WORK, mood(openWorkday, at("13:15"), early))
+        assertEquals(at("12:30"), nextMoodChange(at("10:00"), Mood.WORK, early))
+        assertEquals(at("13:15"), nextMoodChange(at("12:30"), Mood.LUNCH, early))
+    }
+
     @Test fun `the next change is always in the future`() {
         val (sunrise, sunset) = sun(tuesday)
-        fun leisure(moment: java.time.LocalDateTime) = nextMoodChange(moment, Mood.BOOK)
-        assertEquals(at("05:00"), nextMoodChange(at("00:00"), Mood.NIGHT))
+        fun leisure(moment: java.time.LocalDateTime) = nextMoodChange(moment, Mood.BOOK, AppSettings(lunch = false))
+        assertEquals(at("05:00"), nextMoodChange(at("00:00"), Mood.NIGHT, AppSettings(lunch = false)))
         assertEquals(at("05:45"), leisure(at("05:00")))
         assertEquals(at("14:00"), leisure(at("13:15")))
         assertEquals(at("14:45"), leisure(at("14:00")))
         assertEquals(at("22:00"), leisure(at("21:30")))
-        assertEquals(at("05:00", tuesday.plusDays(1)), nextMoodChange(at("22:00"), Mood.NIGHT))
+        assertEquals(at("05:00", tuesday.plusDays(1)), nextMoodChange(at("22:00"), Mood.NIGHT, AppSettings(lunch = false)))
         // At work the mascot does not change: only the sky does.
-        assertEquals(sunrise, nextMoodChange(at("05:00"), Mood.WORK))
-        assertEquals(at("14:00"), nextMoodChange(sunrise, Mood.WORK))
-        assertEquals(sunset, nextMoodChange(at("14:00"), Mood.WORK))
-        assertEquals(at("22:00"), nextMoodChange(sunset, Mood.WORK))
+        assertEquals(sunrise, nextMoodChange(at("05:00"), Mood.WORK, AppSettings(lunch = false)))
+        assertEquals(at("14:00"), nextMoodChange(sunrise, Mood.WORK, AppSettings(lunch = false)))
+        assertEquals(sunset, nextMoodChange(at("14:00"), Mood.WORK, AppSettings(lunch = false)))
+        assertEquals(at("22:00"), nextMoodChange(sunset, Mood.WORK, AppSettings(lunch = false)))
     }
 
     @Test fun `sunrise and sunset match those of Rome within a few minutes`() {

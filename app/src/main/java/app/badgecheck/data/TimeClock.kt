@@ -11,6 +11,8 @@ import app.badgecheck.domain.BadgeAction
 import app.badgecheck.domain.DWELL_MINUTES
 import app.badgecheck.domain.DayEdit
 import app.badgecheck.domain.HourBank
+import app.badgecheck.domain.Mood
+import app.badgecheck.domain.PARTY_SECONDS
 import app.badgecheck.domain.Perimeter
 import app.badgecheck.domain.WorkMode
 import app.badgecheck.domain.Workday
@@ -35,11 +37,15 @@ import app.badgecheck.office.OfficeGeofence
 import app.badgecheck.widget.BadgeWidget
 import java.time.LocalDate
 import java.time.LocalDateTime
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -54,6 +60,7 @@ class TimeClock(
     private val calendar: CalendarReader,
     private val alerts: Alerts,
     private val geofence: OfficeGeofence,
+    private val scope: CoroutineScope,
 ) {
     /** Keeps two syncs at once from leaving the older alarm in place. */
     private val mutex = Mutex()
@@ -64,6 +71,22 @@ class TimeClock(
      * redraw on updateAll alone: some state has to change.
      */
     val now: StateFlow<LocalDateTime> = _now.asStateFlow()
+
+    private val _party = MutableStateFlow(false)
+    private var partyJob: Job? = null
+
+    /** True for a few seconds after clocking out. It is not saved: whoever comes back later finds the mascot already at leisure. */
+    val party: StateFlow<Boolean> = _party.asStateFlow()
+
+    private fun celebrate() {
+        partyJob?.cancel()
+        _party.value = true
+        partyJob = scope.launch {
+            delay(PARTY_SECONDS * 1000)
+            _party.value = false
+            sync()
+        }
+    }
 
     fun refreshNow() {
         _now.value = LocalDateTime.now()
@@ -103,7 +126,11 @@ class TimeClock(
         val leave = leaveOn(today, prefs)
         val updated = db.withTransaction {
             applyAction(action, db.workdays().read(today), now, prefs.durationOn(today) - leave, leave, prefs.isWorkingDay(today))
-                ?.also { db.workdays().save(it) }
+                ?.also {
+                    // Before saving, or for an instant the mascot would already be at leisure.
+                    if (action == BadgeAction.CLOCK_OUT && !it.clockOutBackdated(now)) celebrate()
+                    db.workdays().save(it)
+                }
         }
         when {
             updated == null -> Unit
@@ -217,7 +244,9 @@ class TimeClock(
         alerts.cancelAllExcept(alert)
         if (alert != null && show(alert)) alerts.show(workday, alert, arrivalActive = !geofence.isBroken(prefs))
         alerts.schedule(nextAlarm(workday, now, prefs))
-        alerts.scheduleMood(nextMoodChange(now, mood(workday, now, prefs)))
+        val mood = mood(workday, now, prefs, party.value)
+        // The party also ends on its own: the alarm is for when Android has closed the app in the meantime.
+        alerts.scheduleMood(nextMoodChange(now, mood, prefs), onTime = mood == Mood.PARTY)
         refreshNow()
         BadgeWidget().updateAll(context)
     }

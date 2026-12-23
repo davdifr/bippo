@@ -40,9 +40,9 @@ non c'è niente da fare lascia il posto alla mascotte. Nasce 4×1 o 2×2 e si ri
 
 ## La mascotte
 
-Un pizzico di gioco per rendere più simpatica una cosa noiosa. Al lavoro mette il casco, all'uscita festeggia, poi passa a
-palla, caffè, libro, videogioco, disegno o musica, cambiando ogni 45 minuti. Alle dieci di sera va a dormire. Dietro di lei il cielo
-segue alba e tramonto.
+Un pizzico di gioco per rendere più simpatica una cosa noiosa. Al lavoro mette il casco, a pranzo si concede hamburger e bibita
+(orario modificabile), all'uscita festeggia, poi passa a palla, caffè, libro, videogioco, disegno o musica, cambiando ogni 45
+minuti. Alle dieci di sera va a dormire. Dietro di lei il cielo segue alba e tramonto.
 
 <div align="center">
 <img src="images/mascot.png" width="600" alt="Tutte le pose della mascotte">

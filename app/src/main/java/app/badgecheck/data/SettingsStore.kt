@@ -34,6 +34,9 @@ private val RADIUS = intPreferencesKey("raggio")
 private val WORKING_DAYS = stringSetPreferencesKey("giorni")
 private val MORNING_QUESTION = booleanPreferencesKey("domanda_mattina")
 private val MORNING_TIME = stringPreferencesKey("ora_mattina")
+private val LUNCH = booleanPreferencesKey("pranzo")
+private val LUNCH_START = stringPreferencesKey("pranzo_inizio")
+private val LUNCH_END = stringPreferencesKey("pranzo_fine")
 private val CALENDAR = longPreferencesKey("calendario")
 private val CALENDAR_KEY = stringPreferencesKey("calendario_chiave")
 private val ARRIVAL = stringPreferencesKey("arrivo_in_attesa")
@@ -58,6 +61,9 @@ class SettingsStore(private val context: Context) {
             preferences[WORKING_DAYS] = updatedSettings.workingDays.map { it.name }.toSet()
             preferences[MORNING_QUESTION] = updatedSettings.morningQuestion
             preferences[MORNING_TIME] = updatedSettings.morningTime.toString()
+            preferences[LUNCH] = updatedSettings.lunch
+            preferences[LUNCH_START] = updatedSettings.lunchStart.toString()
+            preferences[LUNCH_END] = updatedSettings.lunchEnd.toString()
             preferences.put(CALENDAR, updatedSettings.calendar)
             preferences.put(CALENDAR_KEY, updatedSettings.calendarKey)
         }
@@ -89,6 +95,9 @@ private fun settings(preferences: Preferences): AppSettings {
         workingDays = preferences[WORKING_DAYS]?.map(DayOfWeek::valueOf)?.toSet() ?: defaults.workingDays,
         morningQuestion = preferences[MORNING_QUESTION] ?: defaults.morningQuestion,
         morningTime = preferences[MORNING_TIME]?.let(LocalTime::parse) ?: defaults.morningTime,
+        lunch = preferences[LUNCH] ?: defaults.lunch,
+        lunchStart = preferences[LUNCH_START]?.let(LocalTime::parse) ?: defaults.lunchStart,
+        lunchEnd = preferences[LUNCH_END]?.let(LocalTime::parse) ?: defaults.lunchEnd,
         calendar = preferences[CALENDAR],
         calendarKey = preferences[CALENDAR_KEY],
     )

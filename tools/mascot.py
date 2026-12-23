@@ -2,7 +2,8 @@
 """Brings the widget's animated mascot into the app, with the sky behind it: few, large, flat-coloured pixels.
 
 The artwork is SpriteCook's frame sheets in spritecook/, already at one pixel per cell. Here they are cut on the grid and
-reduced to the app's colours: nothing is resized and nothing is redrawn. Sun, cloud and moon are cut from the scenes in
+reduced to the app's colours: nothing is resized and nothing is redrawn, except for lunch, whose food is drawn here on
+SpriteCook's body. Sun, cloud and moon are cut from the scenes in
 spritecook/sky/; sky, grass and stars are flat colours and single pixels, arranged around the mascot. Only one piece of sky moves at a time.
 
 Usage: python3 tools/mascot.py               writes PNGs and layouts to app/src/main/res
@@ -40,16 +41,26 @@ STATES = dict(
     headphones='0:420 1:160 2:260 1:160 0:420 1:160 2:260 1:160 0:420 3:1100',
     coffee='0:2400 1:160 2:1500 1:160 0:2200 1:160 2:1200 1:160',
     game='0:700 1:400 3:400 4:400 1:400 3:400 5:300 0:600 1:400 4:400 0:1400 2:260 1:900',
+    lunch='0:1800 1:420 2:260 3:260 2:260 3:260 2:1100 4:420 5:260 6:260 5:260 6:260 5:900 7:1500 5:1800',
     drawing='0:1300 1:500 2:700 5:220 2:600 3:500 4:2800 0:300',
     party='0:260 1:70 2:150 1:70 0:200 1:70 2:150 1:70 0:900',
     night='0:1600 1:1600 0:1600 1:1200 2:500',
     sleep='0:1600 1:1600 0:1600 1:1200 2:500',
 )
+# Lunch has its own colours: B bun, S sesame, G lettuce, M meat, Y cheese, T cup and straw, for light and dark theme.
+LUNCH = (dict(B='e39a45', S='fff0c9', G='4fae3c', M='7a4025', T='e2453a'), dict(B='eba552', S='fff0c9', G='5fc04a', M='8a4a2c', T='f2574a'))
+# The burger whole, after one bite and after two, and the drink on the ground and at the mouth.
+BURGERS = (('.BBBBB.', 'BSBBSBB', 'GGGGGGG', 'MYYMMYM', '.BBBBB.'),
+           ('.BBBB', 'BSBB', 'GGGG', 'MYYMM', '.BBBB'),
+           ('.BB', 'BS', 'GG', 'MYY', '.BB'))
+DRINK = ('..T..', '..T..', 'HHHHH', '.TTT.', '.HHH.', '.TTT.', '.TTT.')
+SIP = ('TTT...', '.HHHHH', '..TTT.', '..HHH.', '..TTT.')
+
 # The pose shown to whoever turned animations off.
 STILL = dict.fromkeys(STATES, 0)
 
 # The sky of the 4×1: three widths, depending on how many buttons there are. It is taller than the widget, which shows its lower part.
-SKIES = dict(day='ball coffee book game drawing headphones greeting work', evening='party coffee book game drawing headphones greeting work', night='sleep')
+SKIES = dict(day='ball coffee lunch book game drawing headphones greeting work', evening='party coffee lunch book game drawing headphones greeting work', night='sleep')
 WIDTHS = (26, 33, 48)
 SKY_HEIGHT, VISIBLE = 36, 18
 FADE = 3  # columns on the left where the sky fades: nothing moves there
@@ -57,6 +68,9 @@ FADE = 3  # columns on the left where the sky fades: nothing moves there
 PANORAMA, PANORAMA_RIGHT, CLOUD_SPACING, CLOUDS_HEIGHT = 200, 3, 25, 7
 # Milliseconds for each pixel the cloud moves: any faster would be extra work for the Home screen.
 CLOUD_STEP = 1500
+# The confetti of the clock-out, in the colours of the app's: how many, milliseconds for each pixel they fall, and how long they lie on the grass.
+CONFETTI, CONFETTI_STEP, CONFETTI_REST = 160, 80, 1200
+CONFETTI_TINTS = ('ffc845', 'f0563a', '3f7cf0', '3f9f4f')
 # Where the mascot stands: free columns on the right, rows of ground under its feet.
 RIGHT, BELOW = 2, 1
 # Background, ground, sun or moon, cloud or stars: light and dark theme.
@@ -136,9 +150,26 @@ def frame(sheet, n, ball=False, grounded=False, margin=2, eyes=True, anger=False
     return pixels
 
 
+def lunch(coffee):
+    """Bite, chew, bite, chew, sip. The body is the one with the coffee, without the cup and with its feet on the ground."""
+    body = {(x, y + 1): c for (x, y), c in coffee.items() if c == 'C' and y < 10 or x > 8 and c == 'C'}
+    body |= {(x, y): 'C' for y, row in {10: range(15), 11: range(14), 12: range(1, 13), 13: (2, 3, 4, 9, 10, 11)}.items() for x in row}
+    open_eyes, closed_eyes = [(4, 7), (4, 8), (8, 7), (8, 8)], [(3, 7), (4, 7), (8, 7), (9, 7)]
+
+    def pose(burger, eyes, up=0, drink=DRINK, drink_x=10, drink_y=7):
+        pixels = body | dict.fromkeys(open_eyes, 'C') | dict.fromkeys(eyes, 'K')
+        for shape, left, above in ((BURGERS[burger], 0, 9 - up), (drink, drink_x, drink_y)):
+            pixels |= {(left + x, above + y): c for y, row in enumerate(shape) for x, c in enumerate(row) if c != '.'}
+        return pixels
+
+    return [pose(0, open_eyes), pose(0, closed_eyes, 1), pose(1, open_eyes), pose(1, closed_eyes), pose(1, closed_eyes, 1),
+            pose(2, open_eyes), pose(2, closed_eyes), pose(2, closed_eyes, 0, SIP, 6, 8)]
+
+
 def colors_of(state):
     """The colours of a state, for light and dark theme."""
-    return [base | ({'Y': color} if color else {}) for base, color in zip((LIGHT, DARK), ACCESSORIES.get(state, (None, None)))]
+    own = LUNCH if state == 'lunch' else [{'Y': color} for color in ACCESSORIES[state]] if state in ACCESSORIES else ({}, {})
+    return [base | colors for base, colors in zip((LIGHT, DARK), own)]
 
 
 def poses():
@@ -151,6 +182,7 @@ def poses():
     awake = result['annoyed'][0]
     result['annoyed'] = [{p: c for p, c in awake.items() if c != 'R'}, awake,
                      {(x, y - (c == 'R')): c for (x, y), c in awake.items()}]
+    result['lunch'] = lunch(result['coffee'][0])
     result['sleep'] = [{p: c for p, c in pixels.items() if c != 'Y'} for pixels in result['sleep']]
     return result
 
@@ -253,6 +285,24 @@ def panorama_movement(name, pixels):
     return twinkling(sorted(p for p, c in pixels.items() if c == 3 and p[0] >= PANORAMA - 34 and p[1] >= ground - 16), PANORAMA - 24, ground - 15)
 
 
+def confetti():
+    """One shower, frame by frame, as wide as the panorama: every format shows the part it has room for.
+
+    The first ones are already halfway down, because the widget takes a moment to appear and the party is short."""
+    ground, ahead, spread = SKY_HEIGHT - 2, 14, 32
+    frames = []
+    for step in range(ground - ahead + spread):
+        frame = {}
+        for n in range(CONFETTI):
+            lands = ground - 1 + n % 2
+            y = min(step + ahead - (n * n * 5 + n * 13) % 61 * spread // 61, lands)
+            x = (n * 37 + 11) % PANORAMA + ((step + n) // 3 % 2 if y < lands else 0)
+            if y >= 0 and x < PANORAMA:
+                frame[x, y] = (n * n + n // 3) % len(CONFETTI_TINTS)
+        frames.append(frame)
+    return frames
+
+
 def rows(pixels, tints, backdrop='00000000', scale=1, width=WIDTH, height=HEIGHT):
     empty = bytes.fromhex(backdrop)
     colors = {c: bytes.fromhex(t + 'ff') for c, t in tints.items()}
@@ -296,7 +346,7 @@ def previews(folder):
     all_poses = []
     for state, frames in poses().items():
         light, dark = colors_of(state)
-        row = frames + [{}] * (6 - len(frames))
+        row = frames + [{}] * (8 - len(frames))
         all_poses += side_by_side(*[rows(p, light, 'ffffffff', 12) for p in row]) + side_by_side(*[rows(p, dark, '0d0c22ff', 12) for p in row])
         if state not in STATES:
             continue
@@ -428,6 +478,21 @@ def resources(res):
         colors['sky_stars'] = SKY_TINTS['evening'][i][3]
         (res / ('values', 'values-night')[i] / 'sky.xml').write_text(HEADER.format('The colours of the sky.') + '<resources>\n' + ''.join(
             f'    <color name="{n}">#{t.upper()}</color>\n' for n, t in colors.items()) + '</resources>\n')
+    shower = confetti()
+    for n, pixels in enumerate(shower):
+        png(res / 'drawable-nodpi' / f'sky_confetti_{n}.png', [rows(pixels, dict(enumerate(CONFETTI_TINTS)), width=PANORAMA, height=SKY_HEIGHT)])
+    durations = [CONFETTI_STEP] * (len(shower) - 1) + [CONFETTI_REST]
+    items = '\n'.join(f'''    <item android:duration="{ms}">
+        <bitmap android:antialias="false" android:filter="false" android:src="@drawable/sky_confetti_{n}" />
+    </item>''' for n, ms in enumerate(durations))
+    # Not oneshot, which would leave the last frame on: the long pause outlasts the party.
+    (res / 'drawable' / 'sky_confetti.xml').write_text(HEADER.format('One shower of confetti, then nothing.') + f'''<animation-list xmlns:android="http://schemas.android.com/apk/res/android"
+    android:oneshot="false">
+{items}
+    <item android:drawable="@android:color/transparent" android:duration="60000" />
+</animation-list>
+''')
+    (res / 'layout' / 'sky_confetti.xml').write_text(animation('sky_confetti'))
     for state, frames in all_poses.items():
         light, dark = colors_of(state)
         for n, pixels in enumerate(frames):

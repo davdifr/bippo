@@ -25,8 +25,8 @@ android {
         applicationId = "app.badgecheck"
         minSdk = 33
         targetSdk = 36
-        versionCode = 30
-        versionName = "0.30"
+        versionCode = 33
+        versionName = "0.33"
     }
 
     signingConfigs {

@@ -284,6 +284,7 @@ private val Mood.art: MascotArt
     get() = when (this) {
         Mood.GREETING -> MascotArt(R.drawable.mascot_greeting, R.drawable.mascot_greeting_still, R.drawable.mascot_greeting_2)
         Mood.WORK -> MascotArt(R.drawable.mascot_work, R.drawable.mascot_work_still, R.drawable.mascot_work_0)
+        Mood.LUNCH -> MascotArt(R.drawable.mascot_lunch, R.drawable.mascot_lunch_still, R.drawable.mascot_lunch_3)
         Mood.PARTY -> MascotArt(R.drawable.mascot_party, R.drawable.mascot_party_still, R.drawable.mascot_party_0)
         Mood.BALL -> MascotArt(R.drawable.mascot_ball, R.drawable.mascot_ball_still, R.drawable.mascot_ball_2)
         Mood.COFFEE -> MascotArt(R.drawable.mascot_coffee, R.drawable.mascot_coffee_still, R.drawable.mascot_coffee_2)

@@ -130,7 +130,8 @@ class BadgeWidget : GlanceAppWidget() {
             // Never show yesterday's day, not even for an instant.
             val workday = week.find { it.date == today }
             val prefs by settings.flow.collectAsState(initialPrefs)
-            WidgetContent(dayView(workday, now), summary(week), hourBank, mood(workday, now, prefs), isDark(now), context.animationsEnabled)
+            val party by timeClock.party.collectAsState()
+            WidgetContent(dayView(workday, now), summary(week), hourBank, mood(workday, now, prefs, party), isDark(now), context.animationsEnabled)
         }
     }
 }
@@ -175,6 +176,7 @@ private fun Mascot(mood: Mood, animated: Boolean, height: Dp, withSky: Boolean =
     val (frames, stillImage) = when (mood) {
         Mood.GREETING -> R.layout.mascot_greeting to R.drawable.mascot_greeting_still
         Mood.WORK -> R.layout.mascot_work to R.drawable.mascot_work_still
+        Mood.LUNCH -> R.layout.mascot_lunch to R.drawable.mascot_lunch_still
         Mood.PARTY -> R.layout.mascot_party to R.drawable.mascot_party_still
         Mood.BALL -> R.layout.mascot_ball to R.drawable.mascot_ball_still
         Mood.COFFEE -> R.layout.mascot_coffee to R.drawable.mascot_coffee_still
@@ -230,6 +232,9 @@ private fun Scene(mood: Mood, isDark: Boolean, animated: Boolean, columns: Int, 
             RemoteViews(LocalContext.current.packageName, motion),
             GlanceModifier.size(pixel * (columns - FADE_COLUMNS), pixel * SKY_HEIGHT),
         )
+        if (mood == Mood.PARTY) {
+            Box(GlanceModifier.size(pixel * (columns - FADE_COLUMNS), pixel * SKY_HEIGHT), contentAlignment = Alignment.BottomEnd) { Confetti(pixel) }
+        }
     }
     Box(GlanceModifier.padding(end = pixel * 2, bottom = pixel)) { Mascot(mood, animated, height, withSky = true) }
 }
@@ -264,6 +269,7 @@ private fun Panorama(mood: Mood, isDark: Boolean, animated: Boolean, pixel: Dp, 
             }
             // Its own patch of sky keeps the stars out of the crescent.
             if (night) Celestial(R.drawable.sky_moon, pixel, 11, 12, bottom = 3, GlanceModifier.background(background))
+            if (animated && mood == Mood.PARTY) Confetti(pixel)
             Box(GlanceModifier.padding(end = pixel * 3, bottom = pixel)) { Mascot(mood, animated, pixel * MASCOT_HEIGHT, withSky = true) }
         }
         Box(GlanceModifier.fillMaxWidth().height(pixel * FRINGE_ROWS), contentAlignment = Alignment.TopEnd) {
@@ -273,6 +279,15 @@ private fun Panorama(mood: Mood, isDark: Boolean, animated: Boolean, pixel: Dp, 
             )
         }
     }
+}
+
+/** The same shower as in the app, behind the mascot. The artwork is wider than any widget, which cuts it on the left and at the top. */
+@Composable
+private fun Confetti(pixel: Dp) {
+    AndroidRemoteViews(
+        RemoteViews(LocalContext.current.packageName, R.layout.sky_confetti),
+        GlanceModifier.size(pixel * PANORAMA, pixel * SKY_HEIGHT),
+    )
 }
 
 /** Sun or moon, on the left, [bottom] rows above the grass. */

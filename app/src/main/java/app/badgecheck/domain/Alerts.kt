@@ -28,6 +28,10 @@ data class AppSettings(
     val workingDays: Set<DayOfWeek> = DayOfWeek.entries.toSet() - DayOfWeek.SATURDAY - DayOfWeek.SUNDAY,
     val morningQuestion: Boolean = true,
     val morningTime: LocalTime = LocalTime.of(9, 30),
+    /** Whether the mascot has lunch while the day is open, between the two times. Hours and alerts do not depend on it. */
+    val lunch: Boolean = true,
+    val lunchStart: LocalTime = LocalTime.of(13, 0),
+    val lunchEnd: LocalTime = LocalTime.of(14, 0),
     /** Id of the calendar to search for vacation and leave. */
     val calendar: Long? = null,
     /** Account and name of the same calendar: the id changes from one phone to another. */
@@ -39,6 +43,8 @@ data class AppSettings(
 
     fun withDuration(day: DayOfWeek, minutes: Int): AppSettings =
         copy(durations = if (minutes == duration) durations - day else durations + (day to minutes))
+
+    fun isLunchtime(time: LocalTime): Boolean = lunch && time >= lunchStart && time < lunchEnd
 
     fun isWorkingDay(date: LocalDate): Boolean = date.dayOfWeek in workingDays && publicHoliday(date) == null
 }

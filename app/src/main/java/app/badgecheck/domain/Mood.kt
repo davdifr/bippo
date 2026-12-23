@@ -1,6 +1,5 @@
 package app.badgecheck.domain
 
-import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -13,7 +12,7 @@ import kotlin.math.sin
 import kotlin.math.tan
 
 /** What the widget's mascot is doing. [leisure] is free time, with its pastimes. */
-enum class Mood(val leisure: Boolean = false) { GREETING, WORK, PARTY, BALL(true), COFFEE(true), BOOK(true), GAME(true), DRAWING(true), HEADPHONES(true), NIGHT }
+enum class Mood(val leisure: Boolean = false) { GREETING, WORK, LUNCH, PARTY, BALL(true), COFFEE(true), BOOK(true), GAME(true), DRAWING(true), HEADPHONES(true), NIGHT }
 
 private val WAKE_UP = LocalTime.of(5, 0)
 private val AFTERNOON = LocalTime.of(14, 0)
@@ -23,24 +22,19 @@ private val EVENING = LocalTime.of(22, 0)
 private const val SLOT_MINUTES = 45L
 private val SLOTS = generateSequence(WAKE_UP) { it.plusMinutes(SLOT_MINUTES) }.takeWhile { it < EVENING }.toList()
 
-/** How long the clock-out is celebrated. */
-private const val PARTY_MINUTES = 5L
+/** How long the clock-out is celebrated: the confetti fall, a few more hops and it is over. */
+const val PARTY_SECONDS = 10L
 
-/** Work wins while working, even at night; right after clocking out there is a party; then the time decides. */
-fun mood(workday: Workday?, now: LocalDateTime, prefs: AppSettings): Mood {
+/** Work wins while working, even at night, except at lunch when it is not time to clock out yet; right after clocking out there is a [party]; then the time decides. */
+fun mood(workday: Workday?, now: LocalDateTime, prefs: AppSettings, party: Boolean = false): Mood {
     val time = now.toLocalTime()
     return when {
-        workday?.isOpen == true -> Mood.WORK
-        workday?.justClockedOut(now) == true -> Mood.PARTY
+        workday?.isOpen == true -> if (prefs.isLunchtime(time) && !workday.alertOngoing(now)) Mood.LUNCH else Mood.WORK
+        party && workday?.clockOut != null -> Mood.PARTY
         time < WAKE_UP || time >= EVENING -> Mood.NIGHT
         workday == null && prefs.isWorkingDay(now.toLocalDate()) && time < AFTERNOON -> Mood.GREETING
         else -> pastime(now)
     }
-}
-
-private fun Workday.justClockedOut(now: LocalDateTime): Boolean {
-    val end = date.atTime(clockOut ?: return false)
-    return !now.isBefore(end) && Duration.between(end, now).toMinutes() < PARTY_MINUTES
 }
 
 /** In rotation: each slot takes the next pastime, and each day starts from a different one. No ball in the dark. */
@@ -81,10 +75,14 @@ internal fun sun(date: LocalDate): Pair<LocalDateTime, LocalDateTime> {
 }
 
 /** When the mood, or the sky, may change without anyone touching anything. Slots only matter in free time. */
-fun nextMoodChange(now: LocalDateTime, current: Mood): LocalDateTime {
-    if (current == Mood.PARTY) return now.plusMinutes(PARTY_MINUTES)
+fun nextMoodChange(now: LocalDateTime, current: Mood, prefs: AppSettings): LocalDateTime {
+    if (current == Mood.PARTY) return now.plusSeconds(PARTY_SECONDS)
     val today = now.toLocalDate()
-    val slots = if (current.leisure) SLOTS else listOf(WAKE_UP, AFTERNOON)
+    val slots = when {
+        current.leisure -> SLOTS
+        prefs.lunch -> listOf(WAKE_UP, AFTERNOON, prefs.lunchStart, prefs.lunchEnd)
+        else -> listOf(WAKE_UP, AFTERNOON)
+    }
     return ((slots + EVENING).map(today::atTime) + sun(today).toList()).filter { it.isAfter(now) }.minOrNull()
         ?: today.plusDays(1).atTime(WAKE_UP)
 }

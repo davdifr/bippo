@@ -20,7 +20,7 @@ class BadgeApp : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val timeClock by lazy {
-        TimeClock(this, Room.databaseBuilder(this, BadgeDatabase::class.java, "badgecheck.db").build(), settings, calendar, Alerts(this), geofence)
+        TimeClock(this, Room.databaseBuilder(this, BadgeDatabase::class.java, "badgecheck.db").build(), settings, calendar, Alerts(this), geofence, scope)
     }
 
     val settings by lazy { SettingsStore(this) }
