@@ -34,6 +34,9 @@ data class AppSettings(
     val lunchEnd: LocalTime = LocalTime.of(14, 0),
     /** Null only until the first start has drawn one. */
     val mascot: MascotLook? = null,
+    /** Bought with nuggets; the [hidden] ones are put away. */
+    val owned: Set<Decoration> = emptySet(),
+    val hidden: Set<Decoration> = emptySet(),
     /** Id of the calendar to search for vacation and leave. */
     val calendar: Long? = null,
     /** Account and name of the same calendar: the id changes from one phone to another. */

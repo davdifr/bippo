@@ -10,7 +10,9 @@ import app.badgecheck.domain.AppSettings
 import app.badgecheck.domain.BadgeAction
 import app.badgecheck.domain.DWELL_MINUTES
 import app.badgecheck.domain.DayEdit
+import app.badgecheck.domain.Decoration
 import app.badgecheck.domain.HourBank
+import app.badgecheck.domain.Mine
 import app.badgecheck.domain.Mood
 import app.badgecheck.domain.PARTY_SECONDS
 import app.badgecheck.domain.Perimeter
@@ -25,7 +27,9 @@ import app.badgecheck.domain.clockOutBackdated
 import app.badgecheck.domain.confirmedLate
 import app.badgecheck.domain.currentAlert
 import app.badgecheck.domain.estimatedClosing
+import app.badgecheck.domain.buy
 import app.badgecheck.domain.hourBank
+import app.badgecheck.domain.mine
 import app.badgecheck.domain.monday
 import app.badgecheck.domain.mood
 import app.badgecheck.domain.nextAlarm
@@ -102,6 +106,15 @@ class TimeClock(
 
     /** The extra hours built up so far, updated on every change to the history. */
     val hourBank: Flow<HourBank> = db.workdays().all().map(::hourBank)
+
+    /** The nuggets found up to [today]. */
+    fun mine(today: LocalDate): Flow<Mine> = db.workdays().all().map { mine(it, today) }
+
+    /** Only the app shows them: the widget does not need to know. */
+    suspend fun buy(decoration: Decoration) {
+        val mined = mine(LocalDate.now()).first().nuggets
+        settings.edit { it.buy(decoration, mined) }
+    }
 
     /** Vacation and leave from the selected calendar, including days still to come. */
     suspend fun absences(from: LocalDate, until: LocalDate, prefs: AppSettings): Map<LocalDate, Absence> =

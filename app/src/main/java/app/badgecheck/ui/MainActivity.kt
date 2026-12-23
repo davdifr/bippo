@@ -85,6 +85,7 @@ private fun App(request: Screen?, onOpened: () -> Unit) {
     var screen by rememberSaveable { mutableStateOf(Screen.TODAY) }
     // The day being edited covers the screen it was opened from.
     var day by rememberSaveable { mutableStateOf<LocalDate?>(null) }
+    var collection by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     var guide by rememberSaveable { mutableStateOf(!context.guideSeen()) }
     fun closeGuide() {
@@ -95,10 +96,12 @@ private fun App(request: Screen?, onOpened: () -> Unit) {
         LaunchedEffect(request) {
             screen = request
             day = null
+            collection = false
             onOpened()
         }
     }
     BackHandler(day == null && screen != Screen.TODAY) { screen = Screen.TODAY }
+    BackHandler(collection) { collection = false }
     BackHandler(day != null) { day = null }
     BackHandler(guide) { closeGuide() }
 
@@ -108,7 +111,7 @@ private fun App(request: Screen?, onOpened: () -> Unit) {
                 Screen.entries.forEach { item ->
                     NavigationBarItem(
                         selected = item == screen,
-                        onClick = { screen = item; day = null; if (guide) closeGuide() },
+                        onClick = { screen = item; day = null; collection = false; if (guide) closeGuide() },
                         icon = { Icon(painterResource(item.icon), contentDescription = null) },
                         label = {
                             // Beyond 17dp "Impostazioni" does not fit in its third of the screen.
@@ -132,14 +135,16 @@ private fun App(request: Screen?, onOpened: () -> Unit) {
             val onToday = !guide && opened == null && screen == Screen.TODAY
             val time = currentTime()
             val mood = currentMood(time)
+            val today = time.toLocalDate()
             // On a short screen, such as a phone held sideways, the mascot would steal room from the buttons.
             val short = LocalWindowInfo.current.containerDpSize.height < 480.dp
-            Scene(mood, currentMascot(), time, withMascot = onToday && !short, short, TODAY_COLUMN)
+            Scene(mood, currentMascot(), time, withMascot = onToday && !short, short, TODAY_COLUMN, currentDecorations(), currentMine(today)?.today == true)
             Column(Modifier.weight(1f).padding(margins).consumeWindowInsets(insets)) {
                 when {
                     guide -> GuideScreen(onClose = ::closeGuide)
                     opened != null -> DayScreen(opened, onClose = { day = null })
-                    screen == Screen.TODAY -> TodayScreen(mood, time, onEditDay = { day = it }, onGuide = { guide = true })
+                    collection -> CollectionScreen(today, onClose = { collection = false })
+                    screen == Screen.TODAY -> TodayScreen(mood, time, onEditDay = { day = it }, onCollection = { collection = true }, onGuide = { guide = true })
                     screen == Screen.HISTORY -> HistoryScreen(onDay = { day = it })
                     else -> SettingsScreen(onGuide = { guide = true })
                 }

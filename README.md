@@ -61,7 +61,10 @@ Toccala e risponde con due saltelli. Ma se dorme, meglio lasciarla stare:
 <img src="images/annoyed.gif" width="320" alt="Svegliata di notte, la mascotte si infastidisce e si rimette a dormire">
 </div>
 
-È un gioco senza ansia: niente punti, niente serie da non interrompere, nessun premio per chi si ferma di più.
+Per ogni giornata conclusa trova una pepita, ferie e assenze comprese. Con le pepite si prendono piccoli oggetti da tenerle accanto
+nell'app: una piantina, una lampada che di notte si accende, una boccia col pesce.
+
+È un gioco senza ansia: niente serie da non interrompere, niente da comprare con soldi veri, e fermarsi di più non rende di più.
 
 ## I tuoi dati
 
@@ -120,7 +123,7 @@ Kotlin, Jetpack Compose, Glance per il widget, Room e DataStore per i dati. Il c
 | `alerts/` | Notifiche e sveglia, sempre ricalcolata dai dati salvati. |
 | `office/` | Il perimetro della sede. |
 | `widget/` | Il widget. In debug `GalleryActivity` ne mostra tutti gli stati. |
-| `ui/` | Le schermate. `Scene.kt` disegna il cielo e fa reagire la mascotte. |
+| `ui/` | Le schermate. `Scene.kt` disegna il cielo e fa reagire la mascotte, `DecorationArt.kt` contiene gli oggetti della collezione. |
 | `tools/` | `mascot.py` trasforma i disegni di `spritecook/` nelle immagini e nelle animazioni dell'app. Colori e segni delle mascotte sono in `COATS`, `MARKS` e `markings()`, nello stesso ordine di `domain/Mascot.kt`. |
 
 Il codice è in inglese, i testi dell'app in italiano. Tre cose da sapere prima di metterci mano:

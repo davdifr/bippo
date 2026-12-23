@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.badgecheck.domain.AppSettings
+import app.badgecheck.domain.Decoration
 import app.badgecheck.domain.MascotColor
 import app.badgecheck.domain.MascotLook
 import app.badgecheck.domain.MascotMark
@@ -43,6 +44,8 @@ private val LUNCH_START = stringPreferencesKey("pranzo_inizio")
 private val LUNCH_END = stringPreferencesKey("pranzo_fine")
 /** Like "TERRACOTTA STRIPES". */
 private val MASCOT = stringPreferencesKey("mascotte")
+private val OWNED = stringSetPreferencesKey("oggetti")
+private val HIDDEN = stringSetPreferencesKey("oggetti_nascosti")
 private val CALENDAR = longPreferencesKey("calendario")
 private val CALENDAR_KEY = stringPreferencesKey("calendario_chiave")
 private val ARRIVAL = stringPreferencesKey("arrivo_in_attesa")
@@ -71,6 +74,8 @@ class SettingsStore(private val context: Context) {
             preferences[LUNCH_START] = updatedSettings.lunchStart.toString()
             preferences[LUNCH_END] = updatedSettings.lunchEnd.toString()
             preferences.put(MASCOT, updatedSettings.mascot?.stored)
+            preferences[OWNED] = updatedSettings.owned.map { it.name }.toSet()
+            preferences[HIDDEN] = updatedSettings.hidden.map { it.name }.toSet()
             preferences.put(CALENDAR, updatedSettings.calendar)
             preferences.put(CALENDAR_KEY, updatedSettings.calendarKey)
         }
@@ -103,6 +108,10 @@ private fun mascot(stored: String): MascotLook? {
     return MascotLook(color, mark)
 }
 
+/** Skips those of a newer version. */
+private fun decorations(stored: Set<String>?): Set<Decoration> =
+    Decoration.entries.filter { it.name in stored.orEmpty() }.toSet()
+
 private fun settings(preferences: Preferences): AppSettings {
     val defaults = AppSettings()
     val latitude = preferences[LATITUDE]
@@ -124,6 +133,8 @@ private fun settings(preferences: Preferences): AppSettings {
         lunchStart = preferences[LUNCH_START]?.let(LocalTime::parse) ?: defaults.lunchStart,
         lunchEnd = preferences[LUNCH_END]?.let(LocalTime::parse) ?: defaults.lunchEnd,
         mascot = preferences[MASCOT]?.let(::mascot),
+        owned = decorations(preferences[OWNED]),
+        hidden = decorations(preferences[HIDDEN]),
         calendar = preferences[CALENDAR],
         calendarKey = preferences[CALENDAR_KEY],
     )

@@ -21,6 +21,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -58,8 +59,10 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.badgecheck.R
 import app.badgecheck.animationsEnabled
 import app.badgecheck.badgeApp
+import app.badgecheck.domain.Decoration
 import app.badgecheck.domain.MascotLook
 import app.badgecheck.domain.Mood
+import app.badgecheck.domain.displayed
 import app.badgecheck.domain.isDark
 import app.badgecheck.widget.MASCOT_HEIGHT
 import app.badgecheck.widget.MASCOT_WIDTH
@@ -106,9 +109,10 @@ fun currentTime(): LocalDateTime {
     return time
 }
 
-/** The widget's sky, at the top of every screen and up under the status bar. The mascot stands above the content, at most [column] wide. */
+/** The widget's sky, at the top of every screen and up under the status bar. The mascot stands above the content, at most [column] wide.
+ * With a [nugget] found today, it shows above its head while it celebrates. */
 @Composable
-fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boolean, short: Boolean, column: Dp) {
+fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boolean, short: Boolean, column: Dp, decorations: Set<Decoration>, nugget: Boolean) {
     val night = isDark(time)
     val darkTheme = isSystemInDarkTheme()
     val window = LocalActivity.current?.window
@@ -128,6 +132,7 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
     val celestialBody = ImageBitmap.imageResource(if (night) R.drawable.sky_piece_moon else R.drawable.sky_piece_sun)
     val shootingStar = ImageBitmap.imageResource(R.drawable.sky_piece_shooting_star)
     val motion = skyMotion(night)
+    val frames = decorationFrames(decorations, night)
     val fallStep = confettiFall(mood == Mood.PARTY)
     val clouds = listOf(ImageBitmap.imageResource(R.drawable.sky_piece_cloud), ImageBitmap.imageResource(R.drawable.sky_piece_big_cloud))
     BoxWithConstraints(Modifier.fillMaxWidth().height(with(density) { (topInset + (rows + FADE_ROWS) * pixel).toDp() })) {
@@ -148,6 +153,7 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
                         val position = IntOffset(left + 4, if (night) 2 else 3)
                         add(IntRect(position, IntSize(celestialBody.width, celestialBody.height)))
                         grid.draw(celestialBody, position)
+                        decorations.forEach { add(IntRect(it.position(mascot), IntSize(it.art.width, it.art.height))) }
                     }
                 }
                 if (night) {
@@ -165,6 +171,10 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
                         // Above the mascot's head: lower down, behind the tail, they would look like a smudge.
                         grid.draw(cloud, position)
                     }
+                }
+                if (withMascot) {
+                    decorations.forEach { grid.draw(it.frames[frames[it] ?: 0].art, it.position(mascot), lit = night) }
+                    if (nugget && mood == Mood.PARTY) grid.draw(NUGGET, IntOffset(mascot.x + (MASCOT_WIDTH - NUGGET.width) / 2, mascot.y - NUGGET.height))
                 }
                 if (withMascot && fallStep >= 0) grid.confetti(fallStep, columns, groundRow)
             },
@@ -223,6 +233,32 @@ private fun skyMotion(night: Boolean): SkyMotion {
     return motion
 }
 
+/** The frame each decoration is on, none when still. Like the sky, they move only while visible and if animations are on. */
+@Composable
+private fun decorationFrames(decorations: Set<Decoration>, night: Boolean): Map<Decoration, Int> {
+    val current = remember { mutableStateMapOf<Decoration, Int>() }
+    val viewContext = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(decorations, night, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            current.clear()
+            if (!viewContext.animationsEnabled) return@repeatOnLifecycle
+            // The lamp only flickers when it is lit.
+            decorations.filter { it != Decoration.LAMP || night }.forEach { decoration ->
+                launch {
+                    while (true) {
+                        decoration.frames.forEachIndexed { index, frame ->
+                            current[decoration] = index
+                            delay(frame.duration)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return current
+}
+
 /** The step of the confetti shower once the party starts; -1 when nothing is falling. */
 @Composable
 private fun confettiFall(party: Boolean): Int {
@@ -251,6 +287,9 @@ private class PixelGrid(private val canvas: DrawScope, private val pixel: Int, p
         dstSize = IntSize(image.width * pixel, image.height * pixel),
         filterQuality = FilterQuality.None,
     )
+
+    fun draw(art: PixelArt, position: IntOffset, lit: Boolean = false) =
+        art.forEach(lit) { color, x, y -> plot(color, position.x + x, position.y + y) }
 
     /** They sway as they fall and rest on the ground for a moment. */
     fun confetti(step: Int, columns: Int, groundRow: Int) {
@@ -282,6 +321,9 @@ private class PixelGrid(private val canvas: DrawScope, private val pixel: Int, p
     }
 }
 
+/** To the left of the [mascot], feet on the same ground. */
+private fun Decoration.position(mascot: IntOffset) = IntOffset(mascot.x - distance, mascot.y + MASCOT_HEIGHT - art.height)
+
 private fun IntRect.inflate(by: Int) = IntRect(left - by, top - by, right + by, bottom + by)
 
 /** Animated, still, and the face it makes when tapped: each is an array, with one version per marking. */
@@ -308,6 +350,14 @@ fun currentMascot(): MascotLook? {
     val app = LocalContext.current.badgeApp
     val prefs by app.settings.flow.collectAsStateWithLifecycle(null)
     return prefs?.mascot
+}
+
+/** What stands next to the mascot. */
+@Composable
+fun currentDecorations(): Set<Decoration> {
+    val app = LocalContext.current.badgeApp
+    val prefs by app.settings.flow.collectAsStateWithLifecycle(null)
+    return prefs?.displayed.orEmpty()
 }
 
 /** The mascot standing still and waving, [pixel] for each one of the artwork. */
