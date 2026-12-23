@@ -61,8 +61,24 @@ Toccala e risponde con due saltelli. Ma se dorme, meglio lasciarla stare:
 <img src="images/annoyed.gif" width="320" alt="Svegliata di notte, la mascotte si infastidisce e si rimette a dormire">
 </div>
 
-Per ogni giornata conclusa trova una pepita, ferie e assenze comprese. Con le pepite si prendono piccoli oggetti da tenerle accanto
-nell'app: una piantina, una lampada che di notte si accende, una boccia col pesce.
+## Le pepite
+
+Mentre lavori la mascotte scava, e a giornata conclusa trova una pepita. Con le pepite si prendono piccoli oggetti animati che le
+tengono compagnia nell'app. La collezione si apre dal pulsante accanto alla data.
+
+<div align="center">
+<img src="images/pepite.png" width="520" alt="La pepita trovata all’uscita, tra i coriandoli, e la collezione con piantina, lampada e boccia col pesce">
+</div>
+
+| Oggetto | Pepite | |
+|---|---|---|
+| Piantina | 10 | Ogni tanto le foglie si muovono |
+| Lampada | 25 | Di notte si accende |
+| Boccia col pesce | 50 | Il pesce nuota e fa le bollicine |
+
+- **Una per giornata, lunga o corta.** Valgono anche ferie, assenze e weekend lavorati.
+- **Se dimentichi l'uscita**, la pepita arriva quando controlli l'orario stimato.
+- **Il passato conta.** Chi usa già Bippo parte con le pepite del suo storico, dalla prima giornata timbrata con l'app.
 
 È un gioco senza ansia: niente serie da non interrompere, niente da comprare con soldi veri, e fermarsi di più non rende di più.
 
