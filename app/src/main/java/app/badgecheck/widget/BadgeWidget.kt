@@ -139,15 +139,14 @@ class BadgeWidget : GlanceAppWidget() {
 
 @Composable
 internal fun WidgetContent(dayView: DayView, week: Summary, hourBank: HourBank, mood: Mood, isDark: Boolean, look: MascotLook, animated: Boolean = true) {
-    // Once the day is closed the widget asks for nothing more: to undo, you enter the app, straight on Today.
-    val screen = if (dayView.isClosed) Screen.TODAY else Screen.HISTORY
     val space = LocalSize.current
     val backdrop = GlanceModifier
         .fillMaxSize()
         .appWidgetBackground()
         .cornerRadius(android.R.dimen.system_app_widget_background_radius)
         .background(WidgetColors.backdrop)
-        .clickable(actionStartActivity<MainActivity>(actionParametersOf(SCREEN to screen.name)))
+        // Named, or an app left open on another screen would come back on that one.
+        .clickable(actionStartActivity<MainActivity>(actionParametersOf(SCREEN to Screen.TODAY.name)))
     val mascot: @Composable (Dp) -> Unit = { Mascot(mood, look, animated, it) }
     val scene: @Composable (Int, Dp) -> Unit = { columns, height -> Scene(mood, look, isDark, animated, columns, height) }
     val panorama: @Composable (Dp, GlanceModifier) -> Unit = { pixel, place -> Panorama(mood, look, isDark, animated, pixel, place) }
