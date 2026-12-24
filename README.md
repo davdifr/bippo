@@ -104,8 +104,11 @@ Toccala e risponde con due saltelli. Ma se dorme, meglio lasciarla stare (il pol
 Mentre lavori la mascotte scava, e a giornata conclusa trova una pepita: all'uscita la vedi, con il suo «+1», nell'app e nel widget. Con le pepite si prendono piccoli oggetti animati che le
 tengono compagnia nell'app. La collezione si apre dal pulsante accanto alla data.
 
+Gli oggetti non stanno in fila: arredano un angolo. La lampada da terra va accanto alla mascotte, boccia e lava lamp su un tavolino che compare
+solo quando serve ed è largo quanto basta, la piantina chiude a sinistra.
+
 <div align="center">
-<img src="images/pepite.png" width="520" alt="La pepita trovata all’uscita, con «+1» accanto, e la collezione con piantina, lampada e boccia col pesce">
+<img src="images/pepite.png" width="520" alt="La pepita trovata all’uscita, con «+1» accanto, e la collezione con piantina, lampada, boccia col pesce e lava lamp">
 </div>
 
 | Oggetto | Pepite | |
@@ -113,6 +116,11 @@ tengono compagnia nell'app. La collezione si apre dal pulsante accanto alla data
 | Piantina | 10 | Ogni tanto le foglie si muovono |
 | Lampada | 25 | Di notte si accende |
 | Boccia col pesce | 50 | Il pesce nuota e fa le bollicine |
+| Lava lamp | 75 | La cera sale e scende; a ogni tocco cambia colore, e al buio fa luce intorno |
+
+<div align="center">
+<img src="images/lava-lamp.gif" width="560" alt="Di notte, l’angolo con piantina, tavolino, boccia e lampada: a ogni tocco la lava lamp passa da rosa ad arancio, giallo, verde, azzurro e viola">
+</div>
 
 - **Una per giornata, lunga o corta.** Valgono anche ferie, assenze e weekend lavorati.
 - **Anche l'acqua vale.** Ogni bicchiere è una parte di pepita, fino a una intera al giorno.
@@ -178,7 +186,7 @@ Kotlin, Jetpack Compose, Glance per il widget, Room e DataStore per i dati. Il c
 | `alerts/` | Notifiche e sveglia, sempre ricalcolata dai dati salvati. |
 | `office/` | Il perimetro della sede. |
 | `widget/` | I due widget. In debug `GalleryActivity` ne mostra tutti gli stati. |
-| `ui/` | Le schermate. `Scene.kt` disegna il cielo e fa reagire la mascotte, `DecorationArt.kt` contiene gli oggetti della collezione. |
+| `ui/` | Le schermate. `Scene.kt` disegna il cielo e fa reagire la mascotte, `DecorationArt.kt` contiene gli oggetti della collezione, `Corner.kt` decide dove stanno. |
 | `tools/` | `mascot.py` trasforma i disegni di `spritecook/` nelle immagini e nelle animazioni dell'app, `octopus.py` disegna la versione polpo. Colori e segni delle mascotte sono in `COATS`, `MARKS`, `OCTOPUS_MARKS` e `markings()`, nello stesso ordine di `domain/Mascot.kt`. |
 
 Il codice è in inglese, i testi dell'app in italiano. Tre cose da sapere prima di metterci mano:
