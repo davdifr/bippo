@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -20,12 +21,14 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -92,18 +95,48 @@ private fun App(request: Screen?, onOpened: () -> Unit) {
         context.markGuideSeen()
         guide = false
     }
+    // Leaving a day with unsaved edits asks first, and remembers where it was headed: null is the screen underneath.
+    var edited by rememberSaveable { mutableStateOf(false) }
+    var asking by rememberSaveable { mutableStateOf(false) }
+    var destination by rememberSaveable { mutableStateOf<Screen?>(null) }
+    fun open(target: Screen?) {
+        day = null
+        edited = false
+        asking = false
+        if (target != null) {
+            screen = target
+            collection = false
+        }
+    }
+    fun leaveFor(target: Screen?) {
+        if (day != null && edited) {
+            destination = target
+            asking = true
+        } else {
+            open(target)
+        }
+    }
+    // Keeps the month and the scroll position of History while a day covers it.
+    val screenStates = rememberSaveableStateHolder()
     if (request != null) {
         LaunchedEffect(request) {
-            screen = request
-            day = null
-            collection = false
+            leaveFor(request)
             onOpened()
         }
     }
     BackHandler(day == null && screen != Screen.TODAY) { screen = Screen.TODAY }
     BackHandler(collection) { collection = false }
-    BackHandler(day != null) { day = null }
+    BackHandler(day != null) { leaveFor(null) }
     BackHandler(guide) { closeGuide() }
+    if (asking) {
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text("Scartare le modifiche?") },
+            text = { Text("Quello che hai cambiato in questa giornata non è ancora salvato.") },
+            confirmButton = { TextButton({ open(destination) }) { Text("Scarta") } },
+            dismissButton = { TextButton({ asking = false }) { Text("Continua a modificare") } },
+        )
+    }
 
     Scaffold(
         bottomBar = {
@@ -111,7 +144,7 @@ private fun App(request: Screen?, onOpened: () -> Unit) {
                 Screen.entries.forEach { item ->
                     NavigationBarItem(
                         selected = item == screen,
-                        onClick = { screen = item; day = null; collection = false; if (guide) closeGuide() },
+                        onClick = { leaveFor(item); if (guide) closeGuide() },
                         icon = { Icon(painterResource(item.icon), contentDescription = null) },
                         label = {
                             // Beyond 17dp "Impostazioni" does not fit in its third of the screen.
@@ -142,10 +175,10 @@ private fun App(request: Screen?, onOpened: () -> Unit) {
             Column(Modifier.weight(1f).padding(margins).consumeWindowInsets(insets)) {
                 when {
                     guide -> GuideScreen(onClose = ::closeGuide)
-                    opened != null -> DayScreen(opened, onClose = { day = null })
-                    collection -> CollectionScreen(today, onClose = { collection = false })
+                    opened != null -> DayScreen(opened, onEdited = { edited = it }, onClose = { open(null) })
+                    collection -> CollectionScreen(today)
                     screen == Screen.TODAY -> TodayScreen(mood, time, onEditDay = { day = it }, onCollection = { collection = true }, onGuide = { guide = true })
-                    screen == Screen.HISTORY -> HistoryScreen(onDay = { day = it })
+                    screen == Screen.HISTORY -> screenStates.SaveableStateProvider(Screen.HISTORY) { HistoryScreen(onDay = { day = it }) }
                     else -> SettingsScreen(onGuide = { guide = true })
                 }
             }

@@ -25,6 +25,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -33,11 +36,17 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.badgecheck.badgeApp
+import app.badgecheck.domain.Absence
 import app.badgecheck.domain.BadgeAction
+import app.badgecheck.domain.DayButton
 import app.badgecheck.domain.Mood
 import app.badgecheck.domain.Workday
 import app.badgecheck.domain.alertOngoing
+import app.badgecheck.domain.arrivalToConfirm
+import app.badgecheck.domain.confirmedLate
 import app.badgecheck.domain.dayView
+import app.badgecheck.domain.missingDays
+import app.badgecheck.domain.monday
 import app.badgecheck.domain.text
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -75,6 +84,11 @@ fun TodayScreen(mood: Mood?, time: LocalDateTime, onEditDay: (LocalDate) -> Unit
     }
 
     val week by remember(today) { app.timeClock.week(today) }.collectAsStateWithLifecycle(null)
+    val prefs by app.settings.flow.collectAsStateWithLifecycle(null)
+    val firstDay by app.timeClock.firstDay.collectAsStateWithLifecycle(null)
+    val absences by produceState<Map<LocalDate, Absence>?>(null, today, prefs, now) {
+        prefs?.let { value = app.timeClock.absences(today.monday, today, it) }
+    }
 
     val todayPane: @Composable (Modifier) -> Unit = { space ->
         Column(space, Arrangement.spacedBy(12.dp)) {
@@ -103,7 +117,12 @@ fun TodayScreen(mood: Mood?, time: LocalDateTime, onEditDay: (LocalDate) -> Unit
     }
     val summaries: @Composable (Modifier) -> Unit = { space ->
         Column(space, Arrangement.spacedBy(12.dp)) {
-            week?.let { WeekSection(it, now, onEditDay) }
+            week?.let { days ->
+                val missing = prefs?.let { settings ->
+                    absences?.let { missingDays(today.monday, today, days.map { it.date }.toSet(), it, firstDay, today, settings) }
+                }.orEmpty()
+                WeekSection(days, missing, prefs, now, onEditDay)
+            }
             hourBank?.let { HourBankSection(it, onEditDay) }
         }
     }
@@ -151,13 +170,19 @@ private fun DayStatus(
     val typography = MaterialTheme.typography
     // While the day is open the expected clock-out matters; otherwise, alert included, the title does.
     val showsExit = workday?.isOpen == true && !workday.alertOngoing(now)
-    Text(dayView.title, style = if (showsExit) typography.headlineSmall else typography.displaySmall)
+    Text(dayView.title, Modifier.asHeading(), style = if (showsExit) typography.headlineSmall else typography.displaySmall)
     dayView.detail?.let {
         val end = workday?.takeIf { g -> g.isOpen }?.expectedEnd?.toLocalTime()?.text()
         Text(withAccent(it, end), style = if (showsExit) typography.displaySmall else typography.headlineSmall)
     }
     if (workday?.isOpen == true) DayProgress(workday, time)
-    val (snoozeButtons, mainButtons) = dayView.buttons.partition { it.action.snoozeMinutes != null }
+    val (snoozeButtons, usualButtons) = dayView.buttons.partition { it.action.snoozeMinutes != null }
+    // Confirming late would move the clock-in, and the clock-out with it: which time counts has to be a choice.
+    val arrival = workday?.arrivalToConfirm(time)?.takeIf { usualButtons.any { it.action == BadgeAction.CLOCK_IN } }
+    val mainButtons = if (arrival == null) usualButtons else listOf(
+        DayButton("Entrata alle ${arrival.text()}", BadgeAction.USE_ARRIVAL),
+        DayButton("Entrata adesso, ${time.toLocalTime().text()}", BadgeAction.CLOCK_IN),
+    )
     mainButtons.forEachIndexed { index, button ->
         val width = Modifier.fillMaxWidth()
         // As in the widget: until it is time to leave, or on a day off, no button should call for attention.
@@ -170,9 +195,12 @@ private fun DayStatus(
     }
 
     if (snoozeButtons.isNotEmpty()) {
+        Text("Ricordamelo tra", Modifier.clearAndSetSemantics {}, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             snoozeButtons.forEach { button ->
-                SecondaryButton(button.label, Modifier.weight(1f)) { onButton(button.action) }
+                val minutes = button.action.snoozeMinutes!!
+                val (short, full) = if (minutes == 60L) "1 ora" to "1 ora" else "$minutes min" to "$minutes minuti"
+                SecondaryButton(short, Modifier.weight(1f).semantics { contentDescription = "Ricordamelo tra $full" }, tight = true) { onButton(button.action) }
             }
         }
     }
@@ -180,6 +208,10 @@ private fun DayStatus(
     // Undoing is a fallback: it sits among the small controls, and only here, not in the widget.
     FlowRow(Modifier.fillMaxWidth(), Arrangement.Center) {
         TextButton(onEditDay) { Text(if (workday == null) "Inserisci gli orari a mano" else "Correggi gli orari") }
+        // Whoever confirmed from the widget or the notification had no choice: here it can still be made.
+        if (workday?.confirmedLate == true) {
+            TextButton({ onButton(BadgeAction.USE_ARRIVAL) }) { Text("Usa l’arrivo, ${workday.arrival!!.text()}") }
+        }
         if (workday?.clockOut != null) TextButton({ onButton(BadgeAction.UNDO_CLOCK_OUT) }) { Text("Annulla uscita") }
         if (workday?.isOpen == true) TextButton({ askConfirmation = true }) { Text("Annulla entrata") }
     }

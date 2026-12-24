@@ -95,7 +95,7 @@ fun OfficeSection(prefs: AppSettings, onUpdate: ((AppSettings) -> AppSettings) -
         )
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Arrivo in sede", style = MaterialTheme.typography.titleMedium)
+        Text("Arrivo in sede", Modifier.asHeading(), style = MaterialTheme.typography.titleMedium)
         Text(
             when (status) {
                 OfficeStatus.NO_LOCATION -> "Serve il permesso per la posizione precisa."

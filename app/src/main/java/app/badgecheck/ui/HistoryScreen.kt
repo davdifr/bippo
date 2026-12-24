@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,8 +19,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -36,16 +39,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.badgecheck.R
 import app.badgecheck.badgeApp
 import app.badgecheck.domain.Absence
+import app.badgecheck.domain.AppSettings
 import app.badgecheck.domain.HourBank
 import app.badgecheck.domain.WorkMode
 import app.badgecheck.domain.Workday
@@ -54,8 +61,8 @@ import app.badgecheck.domain.balance
 import app.badgecheck.domain.dayView
 import app.badgecheck.domain.duration
 import app.badgecheck.domain.isEstimated
+import app.badgecheck.domain.missingDays
 import app.badgecheck.domain.monday
-import app.badgecheck.domain.publicHoliday
 import app.badgecheck.domain.summary
 import java.time.LocalDate
 import java.time.YearMonth
@@ -80,12 +87,19 @@ fun HistoryScreen(onDay: (LocalDate) -> Unit) {
     // Whole weeks: weekly totals include the days that straddle the month.
     val first = month.atDay(1).monday
     val last = month.atEndOfMonth().monday.plusDays(6)
-    val workdays by remember(month) { app.timeClock.observe(first, last) }.collectAsStateWithLifecycle(emptyList())
-    val absences by produceState(emptyMap<LocalDate, Absence>(), month, prefs, now) {
-        value = prefs?.let { app.timeClock.absences(first, last, it) }.orEmpty()
+    val loadedDays by remember(month) { app.timeClock.observe(first, last) }.collectAsStateWithLifecycle(null)
+    // Tied to its month: until the calendar has been read, no day can be called missing.
+    val loadedAbsences by produceState<Pair<YearMonth, Map<LocalDate, Absence>>?>(null, month, prefs, now) {
+        prefs?.let { value = month to app.timeClock.absences(first, last, it) }
     }
+    val knownAbsences = loadedAbsences?.takeIf { it.first == month }?.second
+    val absences = knownAbsences.orEmpty()
+    val firstDay by app.timeClock.firstDay.collectAsStateWithLifecycle(null)
     val hourBank by app.timeClock.hourBank.collectAsStateWithLifecycle(null)
+    // Without the days the page is shorter, and the scroll position to go back to would be lost.
+    val workdays = loadedDays ?: return
     val byDate = workdays.associateBy { it.date }
+    val missing = prefs?.takeIf { knownAbsences != null }?.let { missingDays(first, last, byDate.keys, absences, firstDay, today, it) }.orEmpty()
     val weeks = generateSequence(first) { it.plusWeeks(1) }.takeWhile { !it.isAfter(last) }.toList()
 
     Column(
@@ -96,7 +110,7 @@ fun HistoryScreen(onDay: (LocalDate) -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     month.format(MONTH).capitalized(),
-                    Modifier.weight(1f).padding(start = 8.dp),
+                    Modifier.weight(1f).padding(start = 8.dp).asHeading().announced(),
                     style = MaterialTheme.typography.headlineSmall,
                 )
                 RoundButton("‹", "Mese precedente") { selected = month.minusMonths(1).toString() }
@@ -120,7 +134,7 @@ fun HistoryScreen(onDay: (LocalDate) -> Unit) {
                         val date = monday.plusDays(offset)
                         if (YearMonth.from(date) == month) {
                             DayCell(
-                                date, byDate[date], absences[date], today,
+                                date, byDate[date], absences[date], today, date in missing, restDay(date, prefs),
                                 description = dayView(byDate[date], if (date == today) now else date.atTime(12, 0)).description +
                                     absences[date]?.let { ", in calendario ${text(it)}" }.orEmpty(),
                                 Modifier.weight(1f),
@@ -139,22 +153,28 @@ fun HistoryScreen(onDay: (LocalDate) -> Unit) {
     }
 }
 
+/** Weekends stand in for the chosen days until the settings have been read. */
+internal fun restDay(date: LocalDate, prefs: AppSettings?): Boolean = !(prefs ?: AppSettings()).isWorkingDay(date)
+
 @Composable
 internal fun DayCell(
     date: LocalDate,
     workday: Workday?,
     absence: Absence?,
     today: LocalDate,
+    missing: Boolean,
+    restDay: Boolean,
     description: String,
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val restDay = publicHoliday(date) != null || date.dayOfWeek.value > 5
     Surface(
         onClick,
         modifier.heightIn(min = 56.dp).semantics(mergeDescendants = true) {
-            contentDescription = "${date.format(DATE)}: $description"
+            // While the day is open the description already tells where from.
+            val mode = workday?.takeIf { it.total != null }?.let { "${it.mode.label}, " }.orEmpty()
+            contentDescription = "${date.format(DATE)}: $mode$description" + if (missing) ", mancano gli orari" else ""
         },
         enabled = !date.isAfter(today),
         shape = MaterialTheme.shapes.small,
@@ -179,12 +199,19 @@ internal fun DayCell(
                 color = if (restDay && workday == null) colors.onSurfaceVariant else LocalContentColor.current,
             )
             val below = when {
+                missing -> "manca"
                 workday == null -> absenceType(absence?.reason).orEmpty()
                 workday.mode == WorkMode.ABSENT -> absenceType(workday.note) ?: "ass."
                 workday.total == null -> "oggi"
                 else -> (if (workday.isEstimated) "~" else "") + duration(workday.total!!)
             }
-            Text(below, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall)
+            // With large text the hours shrink to the cell instead of being cut.
+            Text(
+                below, maxLines = 1, softWrap = false,
+                autoSize = TextAutoSize.StepBased(6.sp, MaterialTheme.typography.labelSmall.fontSize, 0.5.sp),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (missing) colors.error else LocalContentColor.current,
+            )
         }
     }
 }
@@ -196,6 +223,19 @@ private fun colorOf(mode: WorkMode): Color = when (mode) {
     WorkMode.ABSENT -> MaterialTheme.colorScheme.surfaceVariant
 }
 
+private val MODE_ICON = 12.dp
+
+/** Only in the legend: repeated on every day of the calendar it would be noise. */
+@Composable
+private fun ModeIcon(mode: WorkMode) {
+    val icon = when (mode) {
+        WorkMode.OFFICE -> R.drawable.ic_office
+        WorkMode.REMOTE -> R.drawable.ic_home
+        WorkMode.ABSENT -> return
+    }
+    Icon(painterResource(icon), contentDescription = null, Modifier.size(MODE_ICON))
+}
+
 val WorkMode.label: String
     get() = when (this) {
         WorkMode.OFFICE -> "In sede"
@@ -205,20 +245,13 @@ val WorkMode.label: String
 
 @Composable
 private fun Legend() {
-    Column(Modifier.padding(8.dp), Arrangement.spacedBy(4.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            WorkMode.entries.forEach {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(Modifier.size(12.dp), CircleShape, colorOf(it)) { Box(Modifier) }
-                    Text(it.label, Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelMedium)
-                }
+    FlowRow(Modifier.padding(8.dp), Arrangement.spacedBy(16.dp), Arrangement.spacedBy(4.dp)) {
+        WorkMode.entries.forEach {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(Modifier.size(20.dp), CircleShape, colorOf(it)) { Box(contentAlignment = Alignment.Center) { ModeIcon(it) } }
+                Text(it.label, Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelMedium)
             }
         }
-        Text(
-            "Solo bordo: assenza in calendario. ~ orario stimato, da controllare. Tocca un giorno per modificarlo.",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
@@ -239,7 +272,7 @@ private fun FromCalendar(absences: Map<LocalDate, Absence>) {
         }
     }
     Column(Modifier.padding(8.dp), Arrangement.spacedBy(4.dp)) {
-        Text("Dal calendario", style = MaterialTheme.typography.titleMedium)
+        Text("Dal calendario", Modifier.asHeading(), style = MaterialTheme.typography.titleMedium)
         periods.forEach { (start, end, absence) ->
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(start.format(DAY) + if (end != start) " – ${end.format(DAY)}" else "")
@@ -257,7 +290,7 @@ private fun Totals(workdays: List<Workday>, hourBank: HourBank?) {
             val space = Modifier.weight(1f).fillMaxHeight()
             Figure("Totale mese", duration(month.minutes), space)
             Figure("Saldo mese", balance(month.balance), space)
-            hourBank?.let { Figure("Contatore ore", it.text, space) }
+            hourBank?.let { Figure("Contatore ore", balance(it.minutes), space, note = "circa".takeIf { _ -> it.toReview.isNotEmpty() }) }
         }
         Text(
             "In sede ${month.inOffice}, smart working ${month.fromHome}, assenze ${month.absences}",
@@ -268,11 +301,12 @@ private fun Totals(workdays: List<Workday>, hourBank: HourBank?) {
 }
 
 @Composable
-private fun Figure(title: String, value: String, modifier: Modifier) {
+private fun Figure(title: String, value: String, modifier: Modifier, note: String? = null) {
     Card(modifier.semantics(mergeDescendants = true) {}) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 16.dp), Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(value, style = MaterialTheme.typography.titleLarge)
+            note?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
@@ -281,7 +315,7 @@ private fun Figure(title: String, value: String, modifier: Modifier) {
 private fun WeeksSection(weeks: List<LocalDate>, workdays: List<Workday>) {
     if (workdays.none { it.total != null }) return
     SectionCard {
-        Text("Settimane", style = MaterialTheme.typography.titleMedium)
+        Text("Settimane", Modifier.asHeading(), style = MaterialTheme.typography.titleMedium)
         weeks.forEach { monday ->
             val sunday = monday.plusDays(6)
             val total = summary(workdays.filter { it.date in monday..sunday })

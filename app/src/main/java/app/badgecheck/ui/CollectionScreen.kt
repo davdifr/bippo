@@ -64,9 +64,9 @@ fun NuggetButton(today: LocalDate, onOpen: () -> Unit) {
     }
 }
 
-/** What nuggets are for. The scene above shows at once what is bought or put away. */
+/** What nuggets are for. The scene above shows at once what is bought or put away. Back or the Today tab close it. */
 @Composable
-fun CollectionScreen(today: LocalDate, onClose: () -> Unit) {
+fun CollectionScreen(today: LocalDate) {
     val app = LocalContext.current.badgeApp
     val prefs = app.settings.flow.collectAsStateWithLifecycle(null).value ?: return
     val mine = currentMine(today) ?: return
@@ -78,10 +78,7 @@ fun CollectionScreen(today: LocalDate, onClose: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.widthIn(max = 480.dp).fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                RoundButton("‹", "Torna a Oggi", onClick = onClose)
-                Text("Collezione", style = MaterialTheme.typography.headlineMedium)
-            }
+            Text("Collezione", Modifier.asHeading(), style = MaterialTheme.typography.headlineMedium)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 PixelImage(NUGGET, 6.dp)
                 Text(nuggetCount(balance), style = MaterialTheme.typography.titleLarge)

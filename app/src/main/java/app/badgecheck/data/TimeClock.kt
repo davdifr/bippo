@@ -107,6 +107,9 @@ class TimeClock(
     /** The extra hours built up so far, updated on every change to the history. */
     val hourBank: Flow<HourBank> = db.workdays().all().map(::hourBank)
 
+    /** The first day on record, null if there is none yet. */
+    val firstDay: Flow<LocalDate?> = db.workdays().all().map { days -> days.minOfOrNull { it.date } }
+
     /** The nuggets found up to [today]. */
     fun mine(today: LocalDate): Flow<Mine> = db.workdays().all().map { mine(it, today) }
 

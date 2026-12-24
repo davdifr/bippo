@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.badgecheck.domain.AppSettings
 import app.badgecheck.domain.Workday
 import app.badgecheck.domain.balance
 import app.badgecheck.domain.dayView
@@ -64,13 +65,13 @@ internal fun DayProgress(workday: Workday, time: LocalDateTime) {
 
 /** The current week: the same days as in History, with the total. */
 @Composable
-internal fun WeekSection(workdays: List<Workday>, now: LocalDateTime, onDay: (LocalDate) -> Unit) {
+internal fun WeekSection(workdays: List<Workday>, missing: Set<LocalDate>, prefs: AppSettings?, now: LocalDateTime, onDay: (LocalDate) -> Unit) {
     val today = now.toLocalDate()
     val monday = today.monday
     val total = summary(workdays)
     SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Questa settimana", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Text("Questa settimana", Modifier.weight(1f).asHeading(), style = MaterialTheme.typography.titleMedium)
             if (total.minutes > 0) Text("${duration(total.minutes)} (${balance(total.balance)})", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -83,7 +84,7 @@ internal fun WeekSection(workdays: List<Workday>, now: LocalDateTime, onDay: (Lo
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     DayCell(
-                        date, workday, null, today,
+                        date, workday, null, today, date in missing, restDay(date, prefs),
                         dayView(workday, if (date == today) now else date.atTime(12, 0)).description,
                         Modifier.fillMaxWidth(),
                     ) { onDay(date) }

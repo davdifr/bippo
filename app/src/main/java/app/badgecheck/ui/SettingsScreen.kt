@@ -71,7 +71,7 @@ fun SettingsScreen(onGuide: () -> Unit) {
         BoxWithConstraints(Modifier.widthIn(max = TODAY_COLUMN - 48.dp).fillMaxWidth(), Alignment.TopCenter) {
             val sideBySide = maxWidth >= TWO_COLUMNS - 48.dp
             Column(if (sideBySide) Modifier else Modifier.widthIn(max = 480.dp), Arrangement.spacedBy(16.dp)) {
-                Text("Impostazioni", Modifier.fillMaxWidth(), style = MaterialTheme.typography.displaySmall)
+                Text("Impostazioni", Modifier.fillMaxWidth().asHeading(), style = MaterialTheme.typography.displaySmall)
                 loadedSettings?.let { Sections(it, sideBySide, ::updateSettings) }
                 SecondaryButton("Controlla i permessi", Modifier.fillMaxWidth(), onClick = onGuide)
                 PrivacyLink()
@@ -91,11 +91,15 @@ private fun Sections(prefs: AppSettings, sideBySide: Boolean, onUpdate: ((AppSet
     if (sideBySide) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.weight(1f), Arrangement.spacedBy(16.dp)) { ScheduleSection(prefs, onUpdate) }
-            Column(Modifier.weight(1f), Arrangement.spacedBy(16.dp)) { PlacesSection(prefs, onUpdate) }
+            Column(Modifier.weight(1f), Arrangement.spacedBy(16.dp)) {
+                PlacesSection(prefs, onUpdate)
+                MascotCard(prefs, onUpdate)
+            }
         }
     } else {
         ScheduleSection(prefs, onUpdate)
         PlacesSection(prefs, onUpdate)
+        MascotCard(prefs, onUpdate)
     }
 }
 
@@ -114,13 +118,20 @@ private fun ScheduleSection(prefs: AppSettings, onUpdate: ((AppSettings) -> AppS
         if (prefs.durationByDay) {
             DurationByDay(prefs, onUpdate)
         } else {
-            Stepper(DURATION_TITLE, DURATION_NOTE, duration(prefs.duration), prefs.duration, DURATION_LIMITS) { updated ->
+            var editing by rememberSaveable { mutableStateOf(false) }
+            Stepper(DURATION_TITLE, DURATION_NOTE, duration(prefs.duration), prefs.duration, DURATION_LIMITS, onPick = { editing = true }) { updated ->
                 onUpdate { it.copy(duration = updated) }
+            }
+            if (editing) {
+                TimeDialog(DURATION_TITLE, timeAt(prefs.duration), onClose = { editing = false }) { picked ->
+                    editing = false
+                    onUpdate { it.copy(duration = picked.minutes.coerceIn(DURATION_LIMITS)) }
+                }
             }
         }
         SwitchRow("Durata diversa per giorno", prefs.durationByDay) { active -> onUpdate { it.copy(durationByDay = active) } }
         Column {
-            Text("Giorni lavorativi", style = MaterialTheme.typography.titleMedium)
+            Text("Giorni lavorativi", Modifier.asHeading(), style = MaterialTheme.typography.titleMedium)
             Text("I festivi nazionali sono già esclusi.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DayOfWeek.entries.forEach { day ->
@@ -158,6 +169,11 @@ private fun ScheduleSection(prefs: AppSettings, onUpdate: ((AppSettings) -> AppS
             ) { minutes -> onUpdate { it.copy(morningTime = timeAt(minutes)) } }
         }
     }
+}
+
+/** Last, as it only changes what is on show. */
+@Composable
+private fun MascotCard(prefs: AppSettings, onUpdate: ((AppSettings) -> AppSettings) -> Unit) {
     SectionCard {
         prefs.mascot?.let { look -> MascotSection(look) { onUpdate { it.copy(mascot = it.mascot?.another()) } } }
         SwitchRow("Mascotte in pausa pranzo", prefs.lunch) { active -> onUpdate { it.copy(lunch = active) } }
@@ -180,7 +196,7 @@ private fun MascotSection(look: MascotLook, onAnother: () -> Unit) {
     var asking by rememberSaveable { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1f)) {
-            Text("La tua mascotte", style = MaterialTheme.typography.titleMedium)
+            Text("La tua mascotte", Modifier.asHeading(), style = MaterialTheme.typography.titleMedium)
             Text(look.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         MascotPortrait(look, 4.dp)
@@ -208,7 +224,7 @@ private fun DurationByDay(prefs: AppSettings, onUpdate: ((AppSettings) -> AppSet
     var editing by rememberSaveable { mutableStateOf<DayOfWeek?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(DURATION_TITLE, style = MaterialTheme.typography.titleMedium)
+            Text(DURATION_TITLE, Modifier.asHeading(), style = MaterialTheme.typography.titleMedium)
             Text(DURATION_NOTE, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         prefs.workingDays.sorted().forEach { day ->
@@ -250,7 +266,7 @@ private fun SwitchRow(title: String, active: Boolean, onUpdate: (Boolean) -> Uni
     }
 }
 
-/** A value adjustable in fixed steps. */
+/** A value adjustable in fixed steps. With [onPick] it is also a button, to enter it directly. */
 @Composable
 internal fun Stepper(
     title: String,
@@ -259,6 +275,7 @@ internal fun Stepper(
     value: Int,
     limits: IntRange,
     step: Int = 5,
+    onPick: (() -> Unit)? = null,
     onUpdate: (Int) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -266,7 +283,11 @@ internal fun Stepper(
         Text(note, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             RoundButton("−", "Riduci: $title", active = value - step >= limits.first) { onUpdate(value - step) }
-            Text(text, style = MaterialTheme.typography.titleLarge)
+            if (onPick == null) {
+                Text(text, Modifier.announced(), style = MaterialTheme.typography.titleLarge)
+            } else {
+                SecondaryButton(text, Modifier.announced().semantics { contentDescription = "$title: $text" }, onClick = onPick)
+            }
             RoundButton("+", "Aumenta: $title", active = value + step <= limits.last) { onUpdate(value + step) }
         }
     }

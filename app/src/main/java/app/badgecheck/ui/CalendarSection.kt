@@ -37,7 +37,7 @@ fun CalendarSection(prefs: AppSettings, onSelect: (PhoneCalendar?) -> Unit) {
     val calendars by produceState<List<PhoneCalendar>?>(null, permission) { value = reader.calendars() }
 
     Column {
-        Text("Ferie e PAR dal calendario", style = MaterialTheme.typography.titleMedium)
+        Text("Ferie e PAR dal calendario", Modifier.asHeading(), style = MaterialTheme.typography.titleMedium)
         Text(
             "Cerca “Ferie” o “PAR” nel titolo. Tutto il giorno: assente e nessun avviso. Poche ore: uscita anticipata.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -47,6 +47,17 @@ class ArrivalTest {
         assertNull(corrected.after(BadgeAction.USE_ARRIVAL, "10:07"))
     }
 
+    @Test fun `after a while the arrival can be confirmed as it is`() {
+        assertNull(arrived.arrivalToConfirm(at("08:43")))
+        assertEquals(time("08:28"), arrived.arrivalToConfirm(at("09:30")))
+        val confirmed = arrived.after(BadgeAction.USE_ARRIVAL, "09:30")!!
+        assertEquals(time("08:28"), confirmed.clockIn)
+        assertEquals(Origin.CONFIRMED, confirmed.clockInOrigin)
+        assertEquals(arrived.expectedEnd, confirmed.expectedEnd)
+        assertFalse(confirmed.confirmedLate)
+        assertNull(confirmed.arrivalToConfirm(at("09:31")))
+    }
+
     @Test fun `the clock-in alert can be snoozed`() {
         val snoozed = arrived.after(BadgeAction.SNOOZE_15, "08:31")!!
         assertNull(alert(snoozed, "08:40"))

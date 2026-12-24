@@ -12,7 +12,7 @@ enum class BadgeAction(/** How many minutes the alert is put off, only for the a
     UNDO_CLOCK_OUT,
     ABSENT,
 
-    /** Clock-in confirmed late: the time of arrival at the office counts. */
+    /** The time of arrival at the office counts as clock-in: picked when confirming late, or right after. */
     USE_ARRIVAL,
 
     /** Clock-out at the time the perimeter was left. */
@@ -52,8 +52,10 @@ fun applyAction(
             null
         }
 
-        BadgeAction.USE_ARRIVAL -> current?.takeIf { it.confirmedLate }
-            ?.let { it.copy(clockIn = it.arrival, clockInOrigin = Origin.CORRECTED, snoozedUntil = null) }
+        BadgeAction.USE_ARRIVAL -> current?.takeIf { it.confirmedLate || (it.needsConfirmation && it.arrival != null) }?.let {
+            val origin = if (it.needsConfirmation) Origin.CONFIRMED else Origin.CORRECTED
+            it.copy(clockIn = it.arrival, clockInOrigin = origin, snoozedUntil = null)
+        }
 
         BadgeAction.UNDO_CLOCK_OUT -> current?.takeIf { it.clockOut != null }
             // Whoever undoes it is still at work: the time they left the office no longer counts.
@@ -112,6 +114,10 @@ private const val LATE_MINUTES = 15L
 val Workday.confirmedLate: Boolean
     get() = isOpen && arrival != null && clockInOrigin == Origin.CONFIRMED &&
         Duration.between(arrival, clockIn).toMinutes() > LATE_MINUTES
+
+/** The arrival still to confirm, once so much time has passed that the tap would save a different clock-in. */
+fun Workday.arrivalToConfirm(now: LocalDateTime): LocalTime? =
+    arrival?.takeIf { needsConfirmation && Duration.between(date.atTime(it), now).toMinutes() > LATE_MINUTES }
 
 /**
  * Closes a day that was never confirmed: uses the time the perimeter was left or, failing that, the

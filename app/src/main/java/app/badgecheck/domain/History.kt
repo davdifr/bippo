@@ -64,6 +64,26 @@ private fun origin(before: LocalTime?, after: LocalTime?, current: Origin?): Ori
 val Workday.isEstimated: Boolean
     get() = clockInOrigin == Origin.ESTIMATED || clockOutOrigin == Origin.ESTIMATED
 
+/**
+ * Working days gone by without a trace, from [firstDay] on record: before it the app was not in use. Hours of leave do
+ * not explain them, a whole day off in the calendar does.
+ */
+fun missingDays(
+    from: LocalDate,
+    until: LocalDate,
+    recorded: Set<LocalDate>,
+    absences: Map<LocalDate, Absence>,
+    firstDay: LocalDate?,
+    today: LocalDate,
+    prefs: AppSettings,
+): Set<LocalDate> {
+    if (firstDay == null) return emptySet()
+    return generateSequence(maxOf(from, firstDay)) { it.plusDays(1) }
+        .takeWhile { it <= until && it < today }
+        .filter { day -> day !in recorded && prefs.isWorkingDay(day) && absences[day]?.let { it.minutes == null } != true }
+        .toSet()
+}
+
 data class Summary(val inOffice: Int, val fromHome: Int, val absences: Int, val minutes: Int, val balance: Int)
 
 /** Totals of the closed days; one still open counts among the days but not in the hours. */

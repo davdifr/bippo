@@ -16,6 +16,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -43,9 +44,9 @@ import kotlinx.coroutines.launch
 
 private class LoadedDay(val workday: Workday?)
 
-/** Times of any day, even one never recorded. Nothing changes until it is saved. */
+/** Times of any day, even one never recorded. Nothing changes until it is saved: [onEdited] tells whether there is something to lose. */
 @Composable
-fun DayScreen(date: LocalDate, onClose: () -> Unit) {
+fun DayScreen(date: LocalDate, onEdited: (Boolean) -> Unit, onClose: () -> Unit) {
     val app = LocalContext.current.badgeApp
     // Read only once: an update from the widget must not wipe what is being typed.
     val loadedDay by produceState<LoadedDay?>(null, date) {
@@ -58,12 +59,14 @@ fun DayScreen(date: LocalDate, onClose: () -> Unit) {
         Column(Modifier.widthIn(max = 480.dp).fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
             Text(
                 date.format(DATE).capitalized(),
+                Modifier.asHeading(),
                 style = MaterialTheme.typography.headlineMedium,
             )
             loadedDay?.let { current ->
                 DayForm(
                     date,
                     current.workday,
+                    onEdited,
                     onSave = { app.scope.launch { app.timeClock.edit(date, it) }; onClose() },
                     onDelete = { app.scope.launch { app.timeClock.delete(it) }; onClose() },
                     onClose = onClose,
@@ -77,6 +80,7 @@ fun DayScreen(date: LocalDate, onClose: () -> Unit) {
 private fun DayForm(
     date: LocalDate,
     workday: Workday?,
+    onEdited: (Boolean) -> Unit,
     onSave: (DayEdit) -> Unit,
     onDelete: (Workday) -> Unit,
     onClose: () -> Unit,
@@ -88,6 +92,8 @@ private fun DayForm(
     var note by rememberSaveable { mutableStateOf(initial.note) }
     var askConfirmation by rememberSaveable { mutableStateOf(false) }
     val edit = DayEdit(mode, clockIn, clockOut, note)
+    val edited = edit != initial
+    LaunchedEffect(edited) { onEdited(edited) }
     val today = date == LocalDate.now()
 
     SegmentedPicker(WorkMode.entries, mode, WorkMode::label) { mode = it }
@@ -105,7 +111,11 @@ private fun DayForm(
     OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Nota") })
 
     val error = edit.error(date, LocalDateTime.now())
-    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    // Nothing is wrong with a form still untouched, and a time yet to be entered is a next step, not a mistake.
+    if (error != null && (edited || workday != null)) {
+        val incomplete = clockIn == null || (clockOut == null && !today)
+        Text(error, color = if (incomplete) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+    }
     PrimaryButton("Salva", Modifier.fillMaxWidth(), active = error == null) { onSave(edit) }
     SecondaryButton("Annulla", Modifier.fillMaxWidth(), onClick = onClose)
     if (workday != null) {

@@ -66,4 +66,15 @@ class HistoryTest {
         )
         assertEquals(Summary(inOffice = 2, fromHome = 1, absences = 1, minutes = 1010, balance = -40), total)
     }
+
+    @Test
+    fun `only past working days without a trace are missing`() {
+        fun day(n: Int) = LocalDate.of(2026, 12, n)
+        val absences = mapOf(day(10) to Absence("Ferie", null), day(11) to Absence("PAR", 120))
+        fun missing(firstDay: LocalDate?) =
+            missingDays(day(1), day(31), setOf(day(3), day(9)), absences, firstDay, today = day(15), prefs = AppSettings())
+        // Not the 8th, a holiday, nor the weekends, nor the whole day off on the 10th.
+        assertEquals(setOf(day(4), day(7), day(11), day(14)), missing(day(3)))
+        assertEquals(emptySet<LocalDate>(), missing(null))
+    }
 }

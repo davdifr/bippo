@@ -4,7 +4,7 @@ import java.time.LocalDate
 
 /** [toReview]: days with an estimated time, which leave the total uncertain until corrected. */
 data class HourBank(val minutes: Int, val toReview: List<LocalDate>) {
-    val text: String get() = (if (toReview.isEmpty()) "" else "~") + balance(minutes)
+    val text: String get() = (if (toReview.isEmpty()) "" else "circa ") + balance(minutes)
 }
 
 /**

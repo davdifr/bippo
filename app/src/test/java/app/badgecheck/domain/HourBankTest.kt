@@ -63,7 +63,7 @@ class HourBankTest {
     @Test fun `an estimated time leaves the total uncertain until corrected`() {
         val estimatedWorkday = estimatedClosing(day(0, "08:30", null))
         assertEquals(HourBank(0, listOf(monday)), hourBank(listOf(estimatedWorkday)))
-        assertEquals("~+0:00", hourBank(listOf(estimatedWorkday)).text)
+        assertEquals("circa +0:00", hourBank(listOf(estimatedWorkday)).text)
         val corrected = applyEdit(editOf(estimatedWorkday).copy(clockOut = LocalTime.of(18, 0)), estimatedWorkday, monday, 525)
         assertEquals(HourBank(45, emptyList()), hourBank(listOf(corrected)))
     }

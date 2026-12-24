@@ -21,7 +21,7 @@ private const val MAX_DAYS = 3
 fun HourBankSection(hourBank: HourBank, onReview: (LocalDate) -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp)) {
-            Text("Contatore ore", style = MaterialTheme.typography.titleMedium)
+            Text("Contatore ore", Modifier.asHeading(), style = MaterialTheme.typography.titleMedium)
             Text(hourBank.text, Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.displaySmall)
             Text(
                 when {

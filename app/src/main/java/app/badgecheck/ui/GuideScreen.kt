@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +26,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,9 +64,11 @@ fun Context.markGuideSeen() =
 
 /** What keeps alerts from coming through. The arrival only matters if the office is set. */
 private fun Context.missingRequirements(prefs: AppSettings): List<String> = buildList {
-    if (!notificationsEnabled()) add("Le notifiche sono disattivate: nessun avviso può arrivare.")
+    val notifications = notificationsEnabled()
+    if (!notifications) add("Le notifiche sono disattivate: nessun avviso può arrivare.")
     if (badgeApp.geofence.isBroken(prefs)) add("Posizione non disponibile: l’arrivo in sede non viene rilevato.")
-    if (!alertsOnTime()) add("Gli avvisi possono arrivare anche un’ora dopo.")
+    // With no alerts at all, saying they may be late would only confuse.
+    if (notifications && !alertsOnTime()) add("Gli avvisi possono arrivare anche un’ora dopo.")
 }
 
 /** A number that changes on every return to the app: permissions are granted outside of it. */
@@ -97,25 +102,40 @@ fun GuideScreen(onClose: () -> Unit) {
     val app = context.badgeApp
     val prefs by app.settings.flow.collectAsStateWithLifecycle(null)
     val round = resumeCount()
+    val firstTime = rememberSaveable { !context.guideSeen() }
+    // The office takes the most effort and is not needed to start: the first time it stays folded.
+    var withOffice by rememberSaveable { mutableStateOf(!firstTime) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp, 12.dp, 24.dp, 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.widthIn(max = 480.dp).fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
-            Text("Prepara Bippo", style = MaterialTheme.typography.displaySmall)
+            Text(if (firstTime) "Ecco Bippo" else "Prepara Bippo", Modifier.asHeading(), style = MaterialTheme.typography.displaySmall)
+            if (firstTime) {
+                Text("Segni l’entrata e Bippo ti dice a che ora esci, poi ti ricorda di timbrare. Per avvisarti servono due permessi: puoi darli anche dopo.")
+                TextButton(onClose) { Text("Più tardi") }
+            }
             SectionCard { NotificationsStep(round) }
             SectionCard { OnTimeStep(round) }
-            SectionCard { BatteryStep(round) }
             prefs?.let { currentPrefs ->
-                SectionCard {
-                    OfficeSection(currentPrefs) { edit -> app.scope.launch { app.timeClock.updateSettings(edit) } }
+                if (withOffice || currentPrefs.office != null) {
+                    SectionCard {
+                        OfficeSection(currentPrefs) { edit -> app.scope.launch { app.timeClock.updateSettings(edit) } }
+                    }
+                    SectionCard { BatteryStep(round) }
+                } else {
+                    SectionCard {
+                        Step("Arrivo in sede", "Facoltativo: Bippo si accorge da solo quando arrivi in sede e quando esci.", false, "Configura la sede") {
+                            withOffice = true
+                        }
+                    }
                 }
             }
             Text(
                 "Ferie e PAR dal calendario si attivano nelle Impostazioni. Il widget si aggiunge tenendo premuto sulla Home.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            PrimaryButton("Fine", Modifier.fillMaxWidth(), onClick = onClose)
+            PrimaryButton(if (firstTime) "Inizia" else "Fine", Modifier.fillMaxWidth(), onClick = onClose)
         }
     }
 }
@@ -123,11 +143,12 @@ fun GuideScreen(onClose: () -> Unit) {
 @Composable
 private fun NotificationsStep(round: Int) {
     val context = LocalContext.current
+    val activity = LocalActivity.current
     var answers by remember { mutableIntStateOf(0) }
     val request = rememberLauncherForActivityResult(RequestPermission()) { granted ->
         answers++
-        // After two refusals Android no longer shows the request.
-        if (!granted) {
+        // A refusal is respected. After two Android no longer shows the request: the system settings are what is left.
+        if (!granted && activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == false) {
             context.startActivity(
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
             )
@@ -165,7 +186,7 @@ private fun BatteryStep(round: Int) {
 @Composable
 private fun Step(title: String, explanation: String, done: Boolean, button: String, onButtonClick: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(title, Modifier.asHeading(), style = MaterialTheme.typography.titleMedium)
         Text(if (done) "Fatto." else explanation, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!done) SecondaryButton(button, onClick = onButtonClick)
     }
