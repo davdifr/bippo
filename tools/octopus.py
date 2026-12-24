@@ -1,7 +1,8 @@
 """Bippo as an octopus: the same mascot in another shape. Drawn here by hand, on the grid and with the objects of mascot.py.
 
 C is the body and c the tips of the tentacles, which are body too unless the marking colours them. I is ink.
-Rules: at least two tentacles on the ground in every pose, except mid-jump; objects move but never change shape,
+Rules: at least two tentacles on the ground in every pose, except mid-jump; with something in front of it, it stands one pixel
+further back, on the edge of the grass, like the other shape; objects move but never change shape,
 except the burger, which gets eaten; nothing covers the eyes.
 """
 HEAD = '''
@@ -62,6 +63,7 @@ GLASS = 'HHHH\nYYYY\nYYYY\nYYYY\nYYYY'
 CUP = 'HHHHH\n.TTT.\n.HHH.\n.TTT.\n.TTT.'
 PUFFS = ('..I\n.II', '..II\nIIII\n.III', '..I..\nI...I\n.....\n.I.I')
 TOP = 2  # the row of the top of its head, when it stands
+BEHIND = {'ball', 'book', 'coffee', 'game', 'drawing', 'drink'}  # where it stands one pixel further back than the object
 
 
 def put(drawing, x0=0, y0=0):
@@ -74,6 +76,10 @@ def standing(legs=LEGS, center=7, eyes='open', bob=0):
     y = TOP + bob + (6 if eyes == 'shut' else 5)
     return pixels | {(center + side * x, y + down): 'K' for side in (-1, 1)
                      for x, down in (((2, 0), (2, 1)) if eyes == 'open' else ((2, 0), (3, 0)))}
+
+
+def behind(legs=LEGS, eyes='open'):
+    return {(x, y - 1): c for (x, y), c in standing(legs, eyes=eyes).items()}
 
 
 def taps(n):
@@ -99,11 +105,11 @@ def work(n, other):
 
 
 def coffee(n):
-    return standing(eyes='high' if n else 'open') | put(MUG, *((1, 9), (2, 8), (3, 8))[n])
+    return behind(eyes='high' if n else 'open') | put(MUG, *((1, 9), (2, 8), (3, 8))[n])
 
 
 def drink(n):
-    return standing(eyes='high' if n else 'open') | put(GLASS, *((3, 9), (4, 8), (5, 8))[n])
+    return behind(eyes='high' if n else 'open') | put(GLASS, *((3, 9), (4, 8), (5, 8))[n])
 
 
 def walk(n):
@@ -126,12 +132,12 @@ def lunch(n, burgers):
 def book(n, other):
     volume = {(x, y): c for (x, y), c in held(other[n], 'YHK').items() if c != 'K' or y > 8}
     # The page being turned goes between the eyes.
-    return standing(taps(n), eyes='shut' if n == 4 else 'open') | {(6 if n == 2 and y < 9 else x, y): c for (x, y), c in volume.items()}
+    return behind(taps(n), eyes='shut' if n == 4 else 'open') | {(6 if n == 2 and y < 9 else x, y): c for (x, y), c in volume.items()}
 
 
 def screen(n, other):
     """The console and the drawing: large, so the tentacles stay wide."""
-    return standing(eyes='shut' if n == 5 or other[n].get((3, 7)) == 'K' else 'open') | {
+    return behind(eyes='shut' if n == 5 or other[n].get((3, 7)) == 'K' else 'open') | {
         p: c for p, c in held(other[n], 'YHK').items() if c != 'K' or p[1] > 8}
 
 
@@ -167,7 +173,7 @@ def poses(other, burgers):
     result = dict(
         greeting=[greeting(n) for n in range(4)],
         work=[work(n, other['work']) for n in range(3)],
-        ball=[standing(taps(n)) | held(other['ball'][n], 'YH', -1) for n in range(4)],
+        ball=[behind(taps(n)) | held(other['ball'][n], 'YH', -1) for n in range(4)],
         book=[book(n, other['book']) for n in range(5)],
         coffee=[coffee(n) for n in range(3)],
         game=[screen(n, other['game']) for n in range(6)],
@@ -195,7 +201,7 @@ def check(result):
     for state, frames in result.items():
         for n, pixels in enumerate(frames):
             assert all(0 <= x < 19 and 0 <= y < 14 for x, y in pixels), f'{state} {n} leaves the grid'
-            ground = {x for (x, y), c in pixels.items() if y == 13 and c in 'Cc'}
+            ground = {x for (x, y), c in pixels.items() if y == 13 - (state in BEHIND) and c in 'Cc'}
             assert state == 'party' and n or sum(x - 1 not in ground for x in ground) >= 2, f'{state} {n} floats'
 
 
@@ -211,7 +217,7 @@ def markings(state, frames):
             mask = put('..XXXXXXX\n.XXXXXXXXX\n.XXXXXXXXX\n..XXXXXXX', 1, 9)
         else:
             center = 8 if state in ('greeting', 'party') else 7
-            top = TOP + (n in (1, 2) if state == 'headphones' else -n if state == 'party' else -(n % 2) if state == 'walk' else 0)
+            top = TOP - (state in BEHIND) + (n in (1, 2) if state == 'headphones' else -n if state == 'party' else -(n % 2) if state == 'walk' else 0)
             patches = put('.......XX\n.......XXX\nXX......XX\nXX\n\n\n\n..XX\n.XXX.....XX\n.........XX', center - 5, top + 1)
             mask = put('XXXXXXX\nXXXXXXX\nXXXXXXX\n.XXXXX', center - 3 - (state == 'walk'), top + 4)
         body = {p for p, c in pixels.items() if c in 'Cc'}
