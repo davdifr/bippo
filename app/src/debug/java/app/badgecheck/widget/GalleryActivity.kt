@@ -31,6 +31,7 @@ import app.badgecheck.domain.AppSettings
 import app.badgecheck.domain.BadgeAction
 import app.badgecheck.domain.DayView
 import app.badgecheck.domain.HourBank
+import app.badgecheck.domain.MascotForm
 import app.badgecheck.domain.MascotLook
 import app.badgecheck.domain.Mood
 import app.badgecheck.domain.Origin
@@ -62,11 +63,12 @@ class GalleryActivity : ComponentActivity() {
         val size = DpSize(intent.getIntExtra("width", 190).dp, intent.getIntExtra("height", 150).dp)
         val format = WidgetFormats.chosen(size)
         val first = intent.getIntExtra("mascot", 0)
+        val looks = if (intent.getBooleanExtra("octopus", false)) MascotLook.all.filter { it.form == MascotForm.OCTOPUS } else MascotLook.all
         val animated = !intent.getBooleanExtra("still", false)
         lifecycleScope.launch {
             val samples = states().mapIndexed { n, (dayView, mood, isDark) ->
                 // Steps of 7 go through every coat and marking.
-                Sample(dayView, mood, isDark, MascotLook.all[(first + n * 7) % MascotLook.all.size], animated).compose(this@GalleryActivity, size = format)
+                Sample(dayView, mood, isDark, looks[(first + n * 7) % looks.size], animated).compose(this@GalleryActivity, size = format)
             }
             setContent {
                 FlowRow(

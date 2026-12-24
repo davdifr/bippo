@@ -3,7 +3,7 @@
 
 The artwork is SpriteCook's frame sheets in spritecook/, already at one pixel per cell. Here they are cut on the grid and
 reduced to the app's colours: nothing is resized and nothing is redrawn, except for lunch, whose food is drawn here on
-SpriteCook's body. Sun, cloud and moon are cut from the scenes in
+SpriteCook's body, and for the octopus, the mascot's other shape, which is in octopus.py. Sun, cloud and moon are cut from the scenes in
 spritecook/sky/; sky, grass and stars are flat colours and single pixels, arranged around the mascot. Only one piece of sky moves at a time.
 
 Usage: python3 tools/mascot.py               writes PNGs and layouts to app/src/main/res
@@ -13,6 +13,8 @@ import struct
 import sys
 import zlib
 from pathlib import Path
+
+import octopus
 
 HERE = Path(__file__).resolve().parent
 WIDTH, HEIGHT = 19, 14  # pixels of the grid, the same as in BadgeWidget.kt
@@ -57,13 +59,18 @@ DRINK = ('..T..', '..T..', 'HHHHH', '.TTT.', '.HHH.', '.TTT.', '.TTT.')
 SIP = ('TTT...', '.HHHHH', '..TTT.', '..HHH.', '..TTT.')
 
 # Poses shown on their own, besides the first, which stands in for the animation when those are turned off: the reactions in Scene.kt.
-ALONE = dict(greeting=(0, 2), lunch=(0, 3), ball=(0, 2), coffee=(0, 2), game=(0, 5), drawing=(0, 5), book=(0, 4), headphones=(0, 3), annoyed=(0, 1, 2))
+ALONE = dict(greeting=(0, 2), lunch=(0, 3), ball=(0, 2), coffee=(0, 2), game=(0, 5), drawing=(0, 5), book=(0, 4), headphones=(0, 3), annoyed=(0, 1, 2, 3, 4, 5))
 # The coats, in the order of MascotColor.kt: body in the light theme; the dark one is a little lighter.
 # They keep clear of sky, grass and the objects the mascot holds. Pink is not used: in the app it means clock-out.
 COATS = dict(violet=(LIGHT['C'], DARK['C']), blue='5aaee6', teal='3fa9a5', mint='5cc9a0', olive='94a544', cream='ead3a4',
              apricot='f7a878', terracotta='cf7350', cocoa='9a6a55', taupe='a89f97')
-# The markings, in the order of MascotMark, and the shade of the coat each one takes.
+# The markings of each shape, in the order of MascotForm, and the shade of the coat each one takes.
 MARKS = dict(plain=None, ears='dark', belly='light', stripes='dark', patches='spot', mask='light')
+OCTOPUS_MARKS = dict(plain=None, tips='tip', patches='spot', mask='light')
+# The tips of the tentacles take the dark shade, except here: next to the laptop it would get lost.
+TIPS = dict(taupe='806a55')
+# By night dark ink would not show.
+INK = 'b9b2e6'
 
 # The sky of the 4×1: three widths, depending on how many buttons there are. It is taller than the widget, which shows its lower part.
 SKIES = dict(day='ball coffee lunch book game drawing headphones greeting work', evening='party coffee lunch book game drawing headphones greeting work', night='sleep')
@@ -175,7 +182,7 @@ def lunch(coffee):
 def colors_of(state):
     """The colours of a state, for light and dark theme."""
     own = LUNCH if state == 'lunch' else [{'Y': color} for color in ACCESSORIES[state]] if state in ACCESSORIES else ({}, {})
-    return [base | colors for base, colors in zip((LIGHT, DARK), own)]
+    return [base | dict(I=INK) | colors for base, colors in zip((LIGHT, DARK), own)]
 
 
 def mix(color, other, amount):
@@ -187,6 +194,7 @@ def coat(name):
     given = COATS[name]
     body, lighter = given if isinstance(given, tuple) else (given, mix(given, 'ffffff', 0.12))
     shades = dict(dark=mix(body, LIGHT['K'], 0.36), spot=mix(body, LIGHT['K'], 0.22), light=mix(body, 'ffffff', 0.6))
+    shades['tip'] = TIPS.get(name, shades['dark'])
     return dict(body=body) | shades, dict(body=lighter) | shades
 
 
@@ -233,6 +241,10 @@ def poses():
     result['lunch'] = lunch(result['coffee'][0])
     result['sleep'] = [{p: c for p, c in pixels.items() if c != 'Y'} for pixels in result['sleep']]
     return result
+
+
+def octopus_poses(all_poses):
+    return octopus.poses(all_poses, BURGERS)
 
 
 def cutout(name, x0, y0, x1, y1, background):
@@ -391,15 +403,18 @@ def shots(state):
 
 def previews(folder):
     folder.mkdir(exist_ok=True)
-    all_poses = []
-    for state, frames in poses().items():
+    all_poses, shapes = [], poses()
+    shapes |= {f'octopus-{state}': frames for state, frames in octopus_poses(shapes).items()}
+    for name, frames in shapes.items():
+        state = name.removeprefix('octopus-')
+        frames = [{p: c.upper() for p, c in pixels.items()} for pixels in frames]
         light, dark = colors_of(state)
         row = frames + [{}] * (8 - len(frames))
         all_poses += side_by_side(*[rows(p, light, 'ffffffff', 12) for p in row]) + side_by_side(*[rows(p, dark, '0d0c22ff', 12) for p in row])
         if state not in STATES:
             continue
         images = [side_by_side(rows(p, light, 'ffffffff', 16), rows(p, dark, '0d0c22ff', 16)) for p in frames]
-        png(folder / f'mascot-{state}.png', [images[n] for n, _ in shots(state)], [ms for _, ms in shots(state)])
+        png(folder / f'mascot-{name}.png', [images[n] for n, _ in shots(state)], [ms for _, ms in shots(state)])
     png(folder / 'mascot-poses.png', [all_poses])
 
 
@@ -491,9 +506,12 @@ def resources(res):
                     *(res / 'drawable').glob('sky_*.xml'), *(res / 'layout').glob('sky_*.xml')]:
         old.unlink()
     all_poses = poses()
+    octopuses = octopus_poses(all_poses)
+    # The sky keeps clear of both shapes.
+    every_pose = {state: frames + octopuses[state] for state, frames in all_poses.items()}
     for name in SKIES:
         for width in WIDTHS:
-            pixels = sky(name, width, all_poses)
+            pixels = sky(name, width, every_pose)
             for folder, tints in zip(('drawable-nodpi', 'drawable-night-nodpi'), SKY_TINTS[name]):
                 png(res / folder / f'sky_{name}_{width}_0.png',
                     [rows(pixels, dict(enumerate(tints)), width=width, height=SKY_HEIGHT)])
@@ -513,7 +531,7 @@ def resources(res):
         (res / 'drawable' / f'sky_{name}.xml').write_text(still(f'sky_piece_{name}'))
     # The grass thins out downwards, towards the text.
     fringe = {(x, y): 1 for x in range(PANORAMA) for y in range(3) if (x % 4 != 1, x % 2 == 0, x % 4 == 3)[y]}
-    for name, pixels in panorama(all_poses).items():
+    for name, pixels in panorama(every_pose).items():
         for folder, tints in zip(('drawable-nodpi', 'drawable-night-nodpi'), SKY_TINTS[name]):
             png(res / folder / f'sky_{name}_panorama_0.png', [rows(pixels, dict(enumerate(tints)), width=PANORAMA, height=SKY_HEIGHT)])
             png(res / folder / f'sky_{name}_fringe_0.png', [rows(fringe, dict(enumerate(tints)), width=PANORAMA, height=3)])
@@ -546,43 +564,47 @@ def resources(res):
 </animation-list>
 ''')
     (res / 'layout' / 'sky_confetti.xml').write_text(animation('sky_confetti'))
-    mascot(res, all_poses)
+    mascot(res, all_poses, octopuses)
 
 
-def mascot(res, all_poses):
+def mascot(res, all_poses, octopuses):
     """Three layers per pose: body and marking in white, tinted by the coat, and the rest in its own colours.
 
     A widget sees one coat through one layout per colour: its theme sets the tints, and the layout of the state goes inside."""
     android = 'xmlns:android="http://schemas.android.com/apk/res/android"'
-    white, arrays = dict(C='ffffff'), []
-    for state, frames in all_poses.items():
-        marked = markings(state, frames)
-        for n, pixels in enumerate(frames):
-            pose = f'mascot_{state}_{n}'
-            details = {p: c for p, c in pixels.items() if c != 'C'}
-            light, dark = [rows(details, tints) for tints in colors_of(state)]
-            png(res / 'drawable-nodpi' / f'{pose}_details.png', [light])
-            if dark != light:
-                png(res / 'drawable-night-nodpi' / f'{pose}_details.png', [dark])
-            png(res / 'drawable-nodpi' / f'{pose}_body.png', [rows({p: 'C' for p, c in pixels.items() if c == 'C'}, white)])
-            for mark, shade in MARKS.items():
-                layers = [bitmap(f'{pose}_body', 'mascotBody')]
-                if marked[n][mark]:
-                    png(res / 'drawable-nodpi' / f'{pose}_{mark}_mark.png', [rows(dict.fromkeys(marked[n][mark], 'C'), white)])
-                    layers.append(bitmap(f'{pose}_{mark}_mark', f'mascot{shade.capitalize()}'))
-                layers.append(bitmap(f'{pose}_details'))
-                (res / 'drawable' / f'{pose}_{mark}.xml').write_text(HEADER.format('Body, marking and the rest.') + f'<layer-list {android}>\n' + ''.join(
-                    f'    <item>{layer}</item>\n' for layer in layers) + '</layer-list>\n')
-            if n in ALONE.get(state, (0,)):
-                arrays.append((pose, 'drawable', pose))
-        if state not in STATES:
-            continue
-        for mark in MARKS:
-            items = '\n'.join(f'    <item android:drawable="@drawable/mascot_{state}_{n}_{mark}" android:duration="{ms}" />' for n, ms in shots(state))
-            (res / 'drawable' / f'mascot_{state}_{mark}.xml').write_text(
-                HEADER.format('One loop of the animation.') + f'<animation-list {android}\n    android:oneshot="false">\n{items}\n</animation-list>\n')
-            (res / 'layout' / f'mascot_{state}_{mark}.xml').write_text(animation(f'mascot_{state}_{mark}'))
-        arrays += [(f'mascot_{state}', 'drawable', f'mascot_{state}'), (f'mascot_{state}_layouts', 'layout', f'mascot_{state}')]
+    white, arrays = dict(C='ffffff'), {}
+    # In the arrays the versions of one shape come before those of the next; a pose that one lacks is its last.
+    shapes = (('mascot', all_poses, markings, MARKS), ('mascot_octopus', octopuses, octopus.markings, OCTOPUS_MARKS))
+    for prefix, frames_by_state, marked_by, marks in shapes:
+        for state, frames in frames_by_state.items():
+            marked = marked_by(state, frames)
+            for n, pixels in enumerate(frames):
+                pose = f'{prefix}_{state}_{n}'
+                details = {p: c for p, c in pixels.items() if c not in 'Cc'}
+                light, dark = [rows(details, tints) for tints in colors_of(state)]
+                png(res / 'drawable-nodpi' / f'{pose}_details.png', [light])
+                if dark != light:
+                    png(res / 'drawable-night-nodpi' / f'{pose}_details.png', [dark])
+                png(res / 'drawable-nodpi' / f'{pose}_body.png', [rows({p: 'C' for p, c in pixels.items() if c in 'Cc'}, white)])
+                for mark, shade in marks.items():
+                    layers = [bitmap(f'{pose}_body', 'mascotBody')]
+                    if marked[n][mark]:
+                        png(res / 'drawable-nodpi' / f'{pose}_{mark}_mark.png', [rows(dict.fromkeys(marked[n][mark], 'C'), white)])
+                        layers.append(bitmap(f'{pose}_{mark}_mark', f'mascot{shade.capitalize()}'))
+                    layers.append(bitmap(f'{pose}_details'))
+                    (res / 'drawable' / f'{pose}_{mark}.xml').write_text(HEADER.format('Body, marking and the rest.') + f'<layer-list {android}>\n' + ''.join(
+                        f'    <item>{layer}</item>\n' for layer in layers) + '</layer-list>\n')
+            for n in ALONE.get(state, (0,)):
+                arrays.setdefault(f'mascot_{state}_{n}', []).extend(f'@drawable/{prefix}_{state}_{min(n, len(frames) - 1)}_{mark}' for mark in marks)
+            if state not in STATES:
+                continue
+            for mark in marks:
+                items = '\n'.join(f'    <item android:drawable="@drawable/{prefix}_{state}_{n}_{mark}" android:duration="{ms}" />' for n, ms in shots(state))
+                (res / 'drawable' / f'{prefix}_{state}_{mark}.xml').write_text(
+                    HEADER.format('One loop of the animation.') + f'<animation-list {android}\n    android:oneshot="false">\n{items}\n</animation-list>\n')
+                (res / 'layout' / f'{prefix}_{state}_{mark}.xml').write_text(animation(f'{prefix}_{state}_{mark}'))
+                arrays.setdefault(f'mascot_{state}', []).append(f'@drawable/{prefix}_{state}_{mark}')
+                arrays.setdefault(f'mascot_{state}_layouts', []).append(f'@layout/{prefix}_{state}_{mark}')
     for name in COATS:
         (res / 'layout' / f'mascot_coat_{name}.xml').write_text(HEADER.format('The coat: whatever is shown inside takes its colours.') + f'''<FrameLayout {android}
     android:layout_width="match_parent"
@@ -602,7 +624,7 @@ def mascot(res, all_poses):
         android:scaleType="fitXY" />
 </FrameLayout>
 ''')
-    parts = ('body', 'dark', 'spot', 'light')
+    parts = ('body', 'dark', 'spot', 'light', 'tip')
     for i, folder in enumerate(('values', 'values-night')):
         colors = [(f'mascot_{name}_{part}', coat(name)[i][part]) for name in COATS for part in parts]
         lines = [f'<color name="{n}">#{t.upper()}</color>' for n, t in colors if not i or n.endswith('_body')]
@@ -610,9 +632,9 @@ def mascot(res, all_poses):
             lines = [f'<attr name="mascot{part.capitalize()}" format="color" />' for part in parts] + lines + ['<style name="Mascot" />']
             for name in COATS:
                 lines += [f'<style name="Mascot.{name.capitalize()}">'] + [f'    <item name="mascot{part.capitalize()}">@color/mascot_{name}_{part}</item>' for part in parts] + ['</style>']
-            for name, kind, prefix in arrays:
-                lines += [f'<array name="{name}">'] + [f'    <item>@{kind}/{prefix}_{mark}</item>' for mark in MARKS] + ['</array>']
-        (res / folder / 'mascot.xml').write_text(HEADER.format('The coats of the mascot; the arrays follow the order of MascotMark.') + '<resources>\n' + ''.join(f'    {line}\n' for line in lines) + '</resources>\n')
+            for name, versions in arrays.items():
+                lines += [f'<array name="{name}">'] + [f'    <item>{version}</item>' for version in versions] + ['</array>']
+        (res / folder / 'mascot.xml').write_text(HEADER.format('The coats of the mascot; the arrays follow the order of MascotForm and of its markings.') + '<resources>\n' + ''.join(f'    {line}\n' for line in lines) + '</resources>\n')
 
 
 if __name__ == '__main__':

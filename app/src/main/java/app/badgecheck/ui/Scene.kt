@@ -60,6 +60,7 @@ import app.badgecheck.R
 import app.badgecheck.animationsEnabled
 import app.badgecheck.badgeApp
 import app.badgecheck.domain.Decoration
+import app.badgecheck.domain.MascotForm
 import app.badgecheck.domain.MascotLook
 import app.badgecheck.domain.Mood
 import app.badgecheck.domain.displayed
@@ -326,7 +327,7 @@ private fun Decoration.position(mascot: IntOffset) = IntOffset(mascot.x - distan
 
 private fun IntRect.inflate(by: Int) = IntRect(left - by, top - by, right + by, bottom + by)
 
-/** Animated, still, and the face it makes when tapped: each is an array, with one version per marking. */
+/** Animated, still, and the face it makes when tapped: each is an array, with one version per shape and marking. */
 private class MascotArt(val animated: Int, val still: Int, val happy: Int)
 
 private val Mood.art: MascotArt
@@ -364,7 +365,7 @@ fun currentDecorations(): Set<Decoration> {
 @Composable
 fun MascotPortrait(look: MascotLook, pixel: Dp) = key(look) {
     AndroidView(
-        { mascotView(it, look).apply { setImageResource(look.mark.pick(context, R.array.mascot_greeting_0)) } },
+        { mascotView(it, look).apply { setImageResource(look.pick(context, R.array.mascot_greeting_0)) } },
         Modifier.size(pixel * MASCOT_WIDTH, pixel * MASCOT_HEIGHT),
     )
 }
@@ -380,13 +381,18 @@ private val HOPS = listOf(1 to 60, 2 to 60, 3 to 120, 2 to 60, 1 to 60, 0 to 140
 
 private class Pose(val drawing: Int, val duration: Long, val side: Int = 0)
 
-/** A sleeper does not want to be bothered: a dirty look, a shake, the pulsing anger mark, and back to sleep. */
-private val ANNOYANCE = buildList {
+/** A sleeper does not want to be bothered: a dirty look, a shake, the pulsing anger mark, and back to sleep. The octopus also squirts ink. */
+private fun annoyance(form: MascotForm) = buildList {
     add(Pose(R.array.mascot_annoyed_0, 500))
     for (side in listOf(-1, 1, -1, 1)) add(Pose(R.array.mascot_annoyed_1, 70, side))
     repeat(3) {
         add(Pose(R.array.mascot_annoyed_1, 300))
         add(Pose(R.array.mascot_annoyed_2, 220))
+    }
+    if (form == MascotForm.OCTOPUS) {
+        add(Pose(R.array.mascot_annoyed_3, 200))
+        add(Pose(R.array.mascot_annoyed_4, 350))
+        add(Pose(R.array.mascot_annoyed_5, 300))
     }
     add(Pose(R.array.mascot_annoyed_0, 700))
 }
@@ -407,7 +413,7 @@ private fun Mascot(mood: Mood, look: MascotLook, pixel: Int, modifier: Modifier)
 
         suspend fun react() {
             when {
-                mood == Mood.NIGHT && animations -> for (pose in ANNOYANCE) {
+                mood == Mood.NIGHT && animations -> for (pose in annoyance(look.form)) {
                     shownImage = pose.drawing
                     shift = pose.side
                     delay(pose.duration)
@@ -443,7 +449,7 @@ private fun Mascot(mood: Mood, look: MascotLook, pixel: Int, modifier: Modifier)
             // Reloaded only when it changes: otherwise the animation would restart at every hop.
             if (view.tag != shownImage) {
                 view.tag = shownImage
-                view.setImageResource(look.mark.pick(view.context, shownImage))
+                view.setImageResource(look.pick(view.context, shownImage))
                 (view.drawable as? AnimationDrawable)?.start()
             }
         }

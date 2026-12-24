@@ -7,7 +7,6 @@ import androidx.annotation.ArrayRes
 import app.badgecheck.R
 import app.badgecheck.domain.MascotColor
 import app.badgecheck.domain.MascotLook
-import app.badgecheck.domain.MascotMark
 
 /** The theme whose colours tint the art. */
 internal val MascotColor.style: Int
@@ -38,13 +37,13 @@ private val MascotColor.layout: Int
         MascotColor.TAUPE -> R.layout.mascot_coat_taupe
     }
 
-/** The version of the art with this marking, from one of the arrays of values/mascot.xml. */
-internal fun MascotMark.pick(context: Context, @ArrayRes versions: Int): Int =
-    context.resources.obtainTypedArray(versions).use { it.getResourceId(ordinal, 0) }
+/** The version of the art with this shape and marking, from one of the arrays of values/mascot.xml. */
+internal fun MascotLook.pick(context: Context, @ArrayRes versions: Int): Int =
+    context.resources.obtainTypedArray(versions).use { it.getResourceId(version, 0) }
 
 /** The mascot for a widget: [art] is an array of layouts if [animated], of drawables otherwise. */
 internal fun mascotViews(context: Context, look: MascotLook, @ArrayRes art: Int, animated: Boolean): RemoteViews {
-    val shown = look.mark.pick(context, art)
+    val shown = look.pick(context, art)
     val coat = RemoteViews(context.packageName, look.color.layout)
     if (animated) {
         // The stub only opens once: Fresh, in BadgeWidget.kt, starts from a new one whenever the art changes.

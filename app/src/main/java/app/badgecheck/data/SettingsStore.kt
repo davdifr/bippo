@@ -14,6 +14,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import app.badgecheck.domain.AppSettings
 import app.badgecheck.domain.Decoration
 import app.badgecheck.domain.MascotColor
+import app.badgecheck.domain.MascotForm
 import app.badgecheck.domain.MascotLook
 import app.badgecheck.domain.MascotMark
 import app.badgecheck.domain.Office
@@ -99,13 +100,16 @@ class SettingsStore(private val context: Context) {
     }
 }
 
-private val MascotLook.stored: String get() = "$color $mark"
+/** The classic shape is left out, as it was before the others came. */
+internal val MascotLook.stored: String get() = if (form == MascotForm.CLASSIC) "$color $mark" else "$color $mark $form"
 
 /** Null if it comes from a newer version that has more of them. */
-private fun mascot(stored: String): MascotLook? {
-    val color = MascotColor.entries.find { it.name == stored.substringBefore(' ') } ?: return null
-    val mark = MascotMark.entries.find { it.name == stored.substringAfter(' ') } ?: return null
-    return MascotLook(color, mark)
+internal fun mascot(stored: String): MascotLook? {
+    val parts = stored.split(' ')
+    val form = if (parts.size < 3) MascotForm.CLASSIC else MascotForm.entries.find { it.name == parts[2] } ?: return null
+    val color = form.colors.find { it.name == parts[0] } ?: return null
+    val mark = form.marks.find { it.name == parts.getOrNull(1) } ?: return null
+    return MascotLook(color, mark, form)
 }
 
 /** Skips those of a newer version. */
