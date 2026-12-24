@@ -178,7 +178,7 @@ private fun App(request: Screen?, onOpened: () -> Unit) {
             // From the party itself: the mood changes a moment later, and the count would already show it.
             val party by LocalContext.current.badgeApp.timeClock.party.collectAsStateWithLifecycle()
             val inFlight by remember(nugget, withMascot) { derivedStateOf { withMascot && party && !nuggetCounted(nugget.intValue) } }
-            Scene(mood, currentMascot(), time, withMascot, short, TODAY_COLUMN, currentDecorations(), nugget)
+            Scene(mood, currentMascot(), time, withMascot, short, TODAY_COLUMN, currentDecorations(), currentLavaColor(), nugget)
             Column(Modifier.weight(1f).padding(margins).consumeWindowInsets(insets)) {
                 when {
                     guide -> GuideScreen(onClose = ::closeGuide)

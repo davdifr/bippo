@@ -8,23 +8,41 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
+import kotlin.math.abs
 import app.badgecheck.domain.Decoration
+import app.badgecheck.domain.LavaColor
 
 /** A drawing one character per pixel; the dot is empty. */
 class PixelArt(vararg val rows: String) {
     val width = rows.maxOf { it.length }
     val height = rows.size
 
-    inline fun forEach(lit: Boolean = false, plot: (Color, Int, Int) -> Unit) {
+    inline fun forEach(lit: Boolean = false, lava: LavaColor = LavaColor.PINK, plot: (Color, Int, Int) -> Unit) {
         rows.forEachIndexed { y, row ->
-            row.forEachIndexed { x, char -> pixelColor(char, lit)?.let { plot(it, x, y) } }
+            row.forEachIndexed { x, char -> pixelColor(char, lit, lava)?.let { plot(it, x, y) } }
         }
     }
 }
 
-/** [lit] only changes the lampshade. */
+/** The wax of the lava lamp; its liquid and the light on its glass are the same colour, paler. */
+internal val LavaColor.wax: Color
+    get() = when (this) {
+        LavaColor.PINK -> Color(0xFFEA4C89)
+        LavaColor.ORANGE -> Color(0xFFF0893A)
+        LavaColor.YELLOW -> Color(0xFFE09A1F)
+        LavaColor.GREEN -> Color(0xFF3F9F4F)
+        LavaColor.BLUE -> Color(0xFF3F7CF0)
+        LavaColor.VIOLET -> Color(0xFF8A6FE8)
+    }
+
+private fun Color.paler(by: Float) = Color(red + (1 - red) * by, green + (1 - green) * by, blue + (1 - blue) * by)
+
+private val LAVA_LIQUID = LavaColor.entries.map { it.wax.paler(0.58f) }
+private val LAVA_LIGHT = LavaColor.entries.map { it.wax.paler(0.82f) }
+
+/** [lit] only changes the lampshade, [lava] only the lava lamp. */
 @PublishedApi
-internal fun pixelColor(char: Char, lit: Boolean): Color? = when (char) {
+internal fun pixelColor(char: Char, lit: Boolean, lava: LavaColor = LavaColor.PINK): Color? = when (char) {
     'g' -> Color(0xFF3F9F4F)
     'G' -> Color(0xFF2C7A3D)
     'r' -> Color(0xFFF0563A)
@@ -43,6 +61,12 @@ internal fun pixelColor(char: Char, lit: Boolean): Color? = when (char) {
     'd' -> Color(0xFFD9AE4E)
     'D' -> Color(0xFFB98A30)
     'M' -> Color(0xFF5A576E)
+    'm' -> Color(0xFFA9A7B8)
+    't' -> Color(0xFFD9A878)
+    'T' -> Color(0xFFA8744A)
+    'W' -> lava.wax
+    'q' -> LAVA_LIQUID[lava.ordinal]
+    'h' -> LAVA_LIGHT[lava.ordinal]
     // The shadow on the ground, the same see-through ink as under the mascot (mascot_shade, from tools/mascot.py).
     'x' -> Color(0x2B1B1838)
     else -> null
@@ -92,18 +116,11 @@ private val PLANT_FRAMES = run {
     listOf(Frame(PLANT, 4_200), Frame(right, 500), Frame(PLANT, 350), Frame(right, 700), Frame(PLANT, 5_600), Frame(left, 600), Frame(PLANT, 900))
 }
 
-private val LAMP = PixelArt(
-    ".sss.",
-    ".sss.",
-    "ssssS",
-    "ssssS",
-    "..M..",
-    "..M..",
-    "..M..",
-    "..M..",
-    "..M..",
-    "xMMMx",
-)
+private fun floorLamp(pole: Int) = PixelArt(".sss.", ".sss.", "ssssS", "ssssS", *Array(pole) { "..M.." }, "xMMMx")
+
+/** In the scene it stands taller than what is on the table next to it; in the list a shorter one fits its row. */
+private val LAMP = floorLamp(pole = 8)
+private val LAMP_ICON = floorLamp(pole = 5)
 
 /** A rare flicker, dimmed rather than off. It only makes sense when lit: by day the lamp stays on the first frame. */
 private val LAMP_FRAMES = run {
@@ -120,7 +137,7 @@ private val BOWL = PixelArt(
     "cbbbbbbbc",
     "cbbbbbbbc",
     ".cbbgbbc.",
-    ".xyyyyyx.",
+    "..yyyyy..",
 )
 private val FISH = listOf("o.oooe", "oooook", "o.ooo.")
 
@@ -149,29 +166,77 @@ private val FISHBOWL_FRAMES = listOf(
     Frame(fishbowl(1, 3, right = true), 1_300),
 )
 
+/** A pointed metal cap, glass that widens towards the bottom, a waist and a flared foot. The wax has settled in a mound. */
+private val LAVA = PixelArt(
+    "..m..",
+    ".mmm.",
+    ".hqq.",
+    ".hqq.",
+    ".qqq.",
+    "hqqqq",
+    "hWWWq",
+    "WWWWW",
+    ".mmM.",
+    "mmmmM",
+)
+
+/** The same lamp with [wax] in the four rows of glass above the mound, from the top down. */
+private fun lavaLamp(vararg wax: String) = PixelArt(
+    *LAVA.rows.mapIndexed { y, row ->
+        val drops = wax.getOrNull(y - 2) ?: return@mapIndexed row
+        row.mapIndexed { x, char -> if (drops[x] == 'W') 'W' else char }.joinToString("")
+    }.toTypedArray(),
+)
+
+/** A drop leaves the mound, rises along the glass and joins the one at the top; a smaller one comes back down on the other side. */
+private val LAVA_FRAMES = listOf(
+    Frame(lavaLamp("..W..", ".....", ".....", "....."), 1_500),
+    Frame(lavaLamp("..W..", ".....", ".....", ".WW.."), 700),
+    Frame(lavaLamp("..W..", ".....", ".WW..", ".WW.."), 700),
+    Frame(lavaLamp("..W..", ".WW..", ".WW..", "....."), 700),
+    Frame(lavaLamp(".WW..", ".WW..", ".....", "....."), 900),
+    Frame(lavaLamp(".WWW.", "...W.", ".....", "....."), 900),
+    Frame(lavaLamp("..W..", ".....", "...W.", "....."), 600),
+    Frame(lavaLamp("..W..", ".....", ".....", "...W."), 600),
+)
+
+/** The light the lava lamp sheds in the dark: where, from its top left corner, and how strong. Two rings, the nearer one on top of the other. */
+internal val LAVA_GLOW: List<Triple<Int, Int, Float>> = run {
+    val glass = LAVA.rows.flatMapIndexed { y, row -> row.indices.filter { row[it] in "hqW" }.map { it to y } }
+    val solid = LAVA.rows.flatMapIndexed { y, row -> row.indices.filter { row[it] != '.' }.map { it to y } }.toSet()
+    fun ring(reach: Int, sum: Int) = glass.flatMap { (x, y) ->
+        (-reach..reach).flatMap { dx -> (-reach..reach).filter { abs(dx) + abs(it) <= sum }.map { x + dx to y + it } }
+    }.toSet() - solid
+    ring(2, 3).map { (x, y) -> Triple(x, y, 0.10f) } + ring(1, 1).map { (x, y) -> Triple(x, y, 0.16f) }
+}
+
+/** A small table, [width] pixels across: light wood on top, two legs just inside its ends. */
+fun table(width: Int) = PixelArt(
+    "t".repeat(width),
+    "T".repeat(width),
+    ".T" + ".".repeat(width - 4) + "T.",
+    "xT" + ".".repeat(width - 4) + "Tx",
+)
+
 /** All the same size, starting from the one shown when animations are off. */
 val Decoration.frames: List<Frame>
     get() = when (this) {
         Decoration.PLANT -> PLANT_FRAMES
         Decoration.LAMP -> LAMP_FRAMES
         Decoration.FISHBOWL -> FISHBOWL_FRAMES
+        Decoration.LAVA_LAMP -> LAVA_FRAMES
     }
 
 val Decoration.art: PixelArt get() = frames.first().art
 
-/** How far left of the mascot each one stands, in pixels: always the same place, whatever else there is. */
-val Decoration.distance: Int
-    get() = when (this) {
-        Decoration.PLANT -> 6
-        Decoration.LAMP -> 12
-        Decoration.FISHBOWL -> 22
-    }
+/** What stands for it in the list of the collection. */
+val Decoration.icon: PixelArt get() = if (this == Decoration.LAMP) LAMP_ICON else art
 
 /** The drawing on its own, outside the scene. With a [tint] it is all of that colour: only its outline is left. */
 @Composable
-fun PixelImage(art: PixelArt, pixel: Dp, modifier: Modifier = Modifier, tint: Color? = null) =
+fun PixelImage(art: PixelArt, pixel: Dp, modifier: Modifier = Modifier, tint: Color? = null, lava: LavaColor = LavaColor.PINK) =
     Canvas(modifier.size(pixel * art.width, pixel * art.height)) {
         val side = size.width / art.width
         // A hair larger, or thin lines show between one pixel and the next. No shadow: here there is no ground for it to lie on.
-        art.forEach { color, x, y -> if (color.alpha == 1f) drawRect(tint ?: color, Offset(x * side, y * side), Size(side + 0.5f, side + 0.5f)) }
+        art.forEach(lava = lava) { color, x, y -> if (color.alpha == 1f) drawRect(tint ?: color, Offset(x * side, y * side), Size(side + 0.5f, side + 0.5f)) }
     }

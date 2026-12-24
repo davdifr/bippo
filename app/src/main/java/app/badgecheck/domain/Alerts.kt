@@ -37,6 +37,7 @@ data class AppSettings(
     /** Bought with nuggets; the [hidden] ones are put away. */
     val owned: Set<Decoration> = emptySet(),
     val hidden: Set<Decoration> = emptySet(),
+    val lavaColor: LavaColor = LavaColor.PINK,
     /** Whether the mascot reminds to drink, between the two times. */
     val water: Boolean = false,
     /** Glasses a day, one of [WATER_GOALS]. */

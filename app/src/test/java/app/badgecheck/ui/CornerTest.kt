@@ -1,0 +1,89 @@
+package app.badgecheck.ui
+
+import app.badgecheck.domain.Decoration
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CornerTest {
+    private val all = Decoration.entries.toSet()
+
+    /** Every set of things that can be on show, the empty one included. */
+    private val sets = (0 until (1 shl all.size)).map { bits -> all.filterIndexed { n, _ -> bits shr n and 1 == 1 }.toSet() }
+
+    /** The columns something takes, and the rows above the ground. */
+    private fun Spot.columns(art: PixelArt) = x until x + art.width
+    private fun Spot.rows(art: PixelArt) = lift until lift + art.height
+
+    @Test fun `everything on show has a place, and only that`() {
+        for (things in sets) for (snug in listOf(false, true)) assertEquals(things, corner(things, snug).places.keys)
+    }
+
+    @Test fun `nothing stands on something else, nor on the mascot`() {
+        for (things in sets) for (snug in listOf(false, true)) {
+            val corner = corner(things, snug)
+            val boxes = corner.places.map { (thing, spot) -> spot.columns(thing.art) to spot.rows(thing.art) } +
+                listOfNotNull(corner.table?.let { it.spot.columns(it.art) to it.spot.rows(it.art) })
+            boxes.forEachIndexed { n, (columns, rows) ->
+                assertTrue("$things", columns.last < 0)
+                boxes.drop(n + 1).forEach { (others, theirs) ->
+                    assertFalse("$things", columns.intersect(others).isNotEmpty() && rows.intersect(theirs).isNotEmpty())
+                }
+            }
+        }
+    }
+
+    @Test fun `the table is there only for what needs it, and holds it all`() {
+        for (things in sets) {
+            val corner = corner(things)
+            val onTop = things.filter { it == Decoration.LAVA_LAMP || it == Decoration.FISHBOWL }
+            val table = corner.table
+            if (onTop.isEmpty()) {
+                assertNull("$things", table)
+                continue
+            }
+            checkNotNull(table)
+            assertEquals(0, table.spot.lift)
+            for (thing in onTop) {
+                val spot = corner.places.getValue(thing)
+                assertEquals("$thing", table.art.height, spot.lift)
+                assertTrue("$thing", spot.columns(thing.art).all { it in table.spot.columns(table.art) })
+            }
+            // No wider than it takes: at most a pixel of wood on either side.
+            assertTrue("$things", table.art.width <= onTop.sumOf { it.art.width } + onTop.size + 1)
+        }
+    }
+
+    @Test fun `the rest stands on the ground, the lamp nearest and the plant furthest`() {
+        val corner = corner(all)
+        assertEquals(0, corner.places.getValue(Decoration.LAMP).lift)
+        assertEquals(0, corner.places.getValue(Decoration.PLANT).lift)
+        assertEquals(corner.places.getValue(Decoration.LAMP).x, corner.places.values.maxOf { it.x })
+        assertEquals(corner.places.getValue(Decoration.PLANT).x, corner.places.values.minOf { it.x })
+        assertEquals(-corner.places.getValue(Decoration.PLANT).x, corner.width)
+    }
+
+    @Test fun `buying or putting away one thing never swaps the others`() {
+        for (things in sets) {
+            val order = corner(things).places.entries.sortedBy { it.value.x }.map { it.key }
+            assertEquals("$things", corner(all).places.entries.sortedBy { it.value.x }.map { it.key }.filter { it in things }, order)
+        }
+    }
+
+    @Test fun `with nothing on show it takes no room`() {
+        assertEquals(0, corner(emptySet()).width)
+        assertEquals(0, corner(emptySet(), snug = true).width)
+    }
+
+    @Test fun `snug it is narrower, with everything in the same order`() {
+        assertEquals(corner(all).width - 1, corner(all, snug = true).width)
+        for (things in sets) assertTrue("$things", corner(things, snug = true).width <= corner(things).width)
+    }
+
+    @Test fun `everything fits a 360 dp screen, beside the moon`() {
+        // 60 columns: two of margin, the moon, the corner, the mascot, one of margin.
+        assertTrue(2 + 11 + corner(all, snug = true).width + 19 + 1 <= 60)
+    }
+}

@@ -119,9 +119,10 @@ fun CollectionScreen(today: LocalDate, onClose: () -> Unit) {
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Box(Modifier.size(40.dp), Alignment.Center) { PixelImage(decoration.art, 4.dp) }
+                        Box(Modifier.size(40.dp), Alignment.Center) { PixelImage(decoration.icon, 4.dp, lava = prefs.lavaColor) }
                         Column(Modifier.weight(1f)) {
                             Text(decoration.label, style = MaterialTheme.typography.titleMedium)
+                            decoration.hint?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
                             // Once bought, the button already tells whether it is out or put away.
                             if (!owned) {
                                 Row(

@@ -74,6 +74,7 @@ import app.badgecheck.badgeApp
 import app.badgecheck.domain.Break
 import app.badgecheck.domain.BreakStep
 import app.badgecheck.domain.Decoration
+import app.badgecheck.domain.LavaColor
 import app.badgecheck.domain.MascotForm
 import app.badgecheck.domain.MascotLook
 import app.badgecheck.domain.Mood
@@ -127,6 +128,18 @@ private const val WALL_LAP = 58
 /** Columns the mascot walks in a second, when the time it has allows it. */
 private const val WALK_SPEED = 14f
 
+/** Columns kept clear at either end of the scene, before the sun and after the mascot; fewer when the things on show need the room.
+ * The mascot can go nearer the edge than the sun: the last columns of its art are empty, past the tip of the tail. */
+private const val SIDE_MARGIN = 4
+private const val SNUG_SKY_MARGIN = 2
+private const val SNUG_MASCOT_MARGIN = 1
+
+/** The widest thing in the sky, the moon: the room is worked out on it at any hour, or the mascot would move when night falls. */
+private const val SKY_BODY = 11
+
+/** Pixels on either side of the lava lamp that still count as touching it. */
+private const val LAVA_REACH = 2
+
 /** Columns between one cloud and the next, and groups of stars that dim in turn. */
 private const val CLOUD_SPACING = 25
 private const val STAR_GROUPS = 11
@@ -150,7 +163,7 @@ fun currentTime(): LocalDateTime {
  * The [nugget] found today is at that step of its [nuggetFlight], and the confetti wait for it.
  * When the mascot goes for a drink the scene follows it to the break room, and back. */
 @Composable
-fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boolean, short: Boolean, column: Dp, decorations: Set<Decoration>, nugget: IntState) {
+fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boolean, short: Boolean, column: Dp, decorations: Set<Decoration>, lava: LavaColor, nugget: IntState) {
     val sky = sky(time)
     val night = sky == Sky.NIGHT
     val darkTheme = isSystemInDarkTheme()
@@ -197,7 +210,12 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
         val columns = ceil(constraints.maxWidth / pixel.toFloat()).toInt()
         val usedColumns = with(density) { minOf(columns, column.roundToPx() / pixel) }
         val left = (columns - usedColumns) / 2
-        val mascot = IntOffset(left + usedColumns - MASCOT_WIDTH - 4, TALL_SKY + 1 - MASCOT_HEIGHT)
+        val roomy = remember(decorations) { corner(decorations) }
+        val snug = 2 * SIDE_MARGIN + SKY_BODY + 1 + roomy.width + MASCOT_WIDTH > usedColumns
+        val corner = if (snug) remember(decorations) { corner(decorations, snug = true) } else roomy
+        val skyMargin = if (snug) SNUG_SKY_MARGIN else SIDE_MARGIN
+        val mascot = IntOffset(left + usedColumns - MASCOT_WIDTH - if (snug) SNUG_MASCOT_MARGIN else SIDE_MARGIN, TALL_SKY + 1 - MASCOT_HEIGHT)
+        fun Spot.of(art: PixelArt) = IntOffset(mascot.x + x, mascot.y + MASCOT_HEIGHT - lift - art.height)
         // The room comes in from its side, as if the eye followed the mascot there. Up to the seam it is the office, or the other way round.
         val roomColumns = if (room != null) (roomShare * columns).roundToInt() else 0
         val roomOnRight = pause.breakRoom != Side.LEFT
@@ -222,11 +240,13 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
                     if (withMascot) {
                         add(IntRect(mascot, IntSize(MASCOT_WIDTH, MASCOT_HEIGHT)))
                         if (celestialBody != null) {
-                            val position = IntOffset(left + 4, if (night) 2 else if (sky == Sky.SUNSET) groundRow - celestialBody.height else 3)
+                            val position = IntOffset(left + skyMargin, if (night) 2 else if (sky == Sky.SUNSET) groundRow - celestialBody.height else 3)
                             add(IntRect(position, IntSize(celestialBody.width, celestialBody.height)))
                             grid.draw(celestialBody, position)
                         }
-                        decorations.forEach { add(IntRect(it.position(mascot), IntSize(it.art.width, it.art.height))) }
+                        corner.places.forEach { (thing, spot) -> add(IntRect(spot.of(thing.art), IntSize(thing.art.width, thing.art.height))) }
+                        // No star between the legs of the table either.
+                        corner.table?.let { add(IntRect(it.spot.of(it.art), IntSize(it.art.width, it.art.height))) }
                     }
                 }
                 if (night) {
@@ -248,11 +268,29 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
                     }
                 }
                 if (withMascot) {
-                    decorations.forEach { grid.draw(it.frames[frames[it] ?: 0].art, it.position(mascot), lit = sky.isDark) }
+                    // In the dark the lava lamp sheds its colour around: under everything else, which stands in front of it.
+                    corner.places[Decoration.LAVA_LAMP]?.takeIf { sky.isDark }?.of(Decoration.LAVA_LAMP.art)?.let { lamp ->
+                        LAVA_GLOW.forEach { (x, y, strength) -> grid.plot(lava.wax.copy(alpha = strength), lamp.x + x, lamp.y + y) }
+                    }
+                    corner.table?.let { grid.draw(it.art, it.spot.of(it.art)) }
+                    corner.places.forEach { (thing, spot) ->
+                        val art = thing.frames[frames[thing] ?: 0].art
+                        grid.draw(art, spot.of(art), lit = sky.isDark, lava = lava)
+                    }
                 }
                 if (withMascot && fallStep >= 0) grid.confetti(fallStep, columns, groundRow)
             } },
         )
+        // Only while the whole scene is the office: the room slides over the lamp.
+        corner.places[Decoration.LAVA_LAMP]?.takeIf { withMascot && roomColumns == 0 }?.of(Decoration.LAVA_LAMP.art)?.let { lamp ->
+            val art = Decoration.LAVA_LAMP.art
+            LavaSwitch(
+                lava,
+                Modifier
+                    .offset { IntOffset((lamp.x - LAVA_REACH) * pixel, topInset + lamp.y * pixel) }
+                    .size(with(density) { ((art.width + 2 * LAVA_REACH) * pixel).toDp() }, with(density) { (art.height * pixel).toDp() }),
+            )
+        }
         val step = pause.step
         // While it walks out and back in, what it was busy with waits on the ground.
         val walksInOffice = animated && pause.breakRoom != null && (step == BreakStep.LEAVING || step == BreakStep.COMING_BACK)
@@ -413,8 +451,8 @@ internal class PixelGrid(private val canvas: DrawScope, private val pixel: Int, 
         filterQuality = FilterQuality.None,
     )
 
-    fun draw(art: PixelArt, position: IntOffset, lit: Boolean = false) =
-        art.forEach(lit) { color, x, y -> plot(color, position.x + x, position.y + y) }
+    fun draw(art: PixelArt, position: IntOffset, lit: Boolean = false, lava: LavaColor = LavaColor.PINK) =
+        art.forEach(lit, lava) { color, x, y -> plot(color, position.x + x, position.y + y) }
 
     /** The break room from the left edge, its floor on [groundRow]. Above it the wall goes on, as far up as the status bar needs. */
     fun room(art: RoomArt, groundRow: Int, columns: Int) {
@@ -474,8 +512,6 @@ internal class PixelGrid(private val canvas: DrawScope, private val pixel: Int, 
 }
 
 /** To the left of the [mascot], feet on the same ground. */
-private fun Decoration.position(mascot: IntOffset) = IntOffset(mascot.x - distance, mascot.y + MASCOT_HEIGHT - art.height)
-
 private fun IntRect.inflate(by: Int) = IntRect(left - by, top - by, right + by, bottom + by)
 
 /** Animated, still, and the face it makes when tapped: each is an array, with one version per shape and marking. */
@@ -510,6 +546,29 @@ fun currentDecorations(): Set<Decoration> {
     val app = LocalContext.current.badgeApp
     val prefs by app.settings.flow.collectAsStateWithLifecycle(null)
     return prefs?.displayed.orEmpty()
+}
+
+/** The colour the lava lamp was left on. */
+@Composable
+fun currentLavaColor(): LavaColor {
+    val app = LocalContext.current.badgeApp
+    val prefs by app.settings.flow.collectAsStateWithLifecycle(null)
+    return prefs?.lavaColor ?: LavaColor.PINK
+}
+
+/** Nothing to see: the lamp is drawn with the rest of the corner. A tap moves it on to the next colour, which is kept. */
+@Composable
+private fun LavaSwitch(color: LavaColor, modifier: Modifier) {
+    val app = LocalContext.current.badgeApp
+    val haptics = LocalHapticFeedback.current
+    Box(
+        modifier
+            .semantics { contentDescription = "Lava lamp ${color.label}" }
+            .clickable(interactionSource = null, indication = null, onClickLabel = "Cambia colore") {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                app.scope.launch { app.settings.edit { it.copy(lavaColor = it.lavaColor.next) } }
+            },
+    )
 }
 
 /** The mascot standing still and waving, [pixel] for each one of the artwork. */

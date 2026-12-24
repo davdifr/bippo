@@ -34,6 +34,13 @@ class CollectionTest {
         assertEquals(1, away.balance(11))
     }
 
+    @Test fun `a tap goes through every colour of the lava lamp and starts again`() {
+        var color = AppSettings().lavaColor
+        val seen = LavaColor.entries.map { color.also { color = color.next } }
+        assertEquals(LavaColor.entries, seen)
+        assertEquals(AppSettings().lavaColor, color)
+    }
+
     @Test fun `the nugget of the day is noticed, even the very first`() {
         val monday = LocalDate.of(2026, 12, 14)
         val day = Workday(monday, WorkMode.OFFICE, LocalTime.of(8, 30), LocalTime.of(17, 15), Origin.CONFIRMED, Origin.CONFIRMED)

@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.badgecheck.domain.AppSettings
 import app.badgecheck.domain.Decoration
+import app.badgecheck.domain.LavaColor
 import app.badgecheck.domain.MascotColor
 import app.badgecheck.domain.MascotForm
 import app.badgecheck.domain.MascotLook
@@ -50,6 +51,7 @@ private val LUNCH_END = stringPreferencesKey("pranzo_fine")
 private val MASCOT = stringPreferencesKey("mascotte")
 private val OWNED = stringSetPreferencesKey("oggetti")
 private val HIDDEN = stringSetPreferencesKey("oggetti_nascosti")
+private val LAVA_COLOR = stringPreferencesKey("lava_colore")
 private val WATER = booleanPreferencesKey("acqua")
 private val WATER_GOAL = intPreferencesKey("acqua_obiettivo")
 private val WATER_START = stringPreferencesKey("acqua_inizio")
@@ -87,6 +89,7 @@ class SettingsStore(private val context: Context) {
             preferences.put(MASCOT, updatedSettings.mascot?.stored)
             preferences[OWNED] = updatedSettings.owned.map { it.name }.toSet()
             preferences[HIDDEN] = updatedSettings.hidden.map { it.name }.toSet()
+            preferences[LAVA_COLOR] = updatedSettings.lavaColor.name
             preferences[WATER] = updatedSettings.water
             preferences[WATER_GOAL] = updatedSettings.waterGoal
             preferences[WATER_START] = updatedSettings.waterStart.toString()
@@ -167,6 +170,7 @@ private fun settings(preferences: Preferences): AppSettings {
         mascot = preferences[MASCOT]?.let(::mascot),
         owned = decorations(preferences[OWNED]),
         hidden = decorations(preferences[HIDDEN]),
+        lavaColor = LavaColor.entries.find { it.name == preferences[LAVA_COLOR] } ?: defaults.lavaColor,
         water = preferences[WATER] ?: defaults.water,
         waterGoal = preferences[WATER_GOAL]?.takeIf { it in WATER_GOALS } ?: defaults.waterGoal,
         waterStart = preferences[WATER_START]?.let(LocalTime::parse) ?: defaults.waterStart,
