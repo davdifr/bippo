@@ -60,7 +60,11 @@ class GalleryActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (intent.getBooleanExtra("add", false)) {
-            val receiver = if (intent.getBooleanExtra("row", false)) BadgeWidgetRigaReceiver::class.java else BadgeWidgetReceiver::class.java
+            val receiver = when {
+                intent.getBooleanExtra("coffee", false) -> CoffeeWidgetReceiver::class.java
+                intent.getBooleanExtra("row", false) -> BadgeWidgetRigaReceiver::class.java
+                else -> BadgeWidgetReceiver::class.java
+            }
             AppWidgetManager.getInstance(this).requestPinAppWidget(ComponentName(this, receiver), null, null)
             return
         }

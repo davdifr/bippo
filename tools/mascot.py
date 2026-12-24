@@ -23,7 +23,7 @@ LIGHT = dict(C='a797f2', K='1b1838', Y='ffc845', N='5d6080', H='f3efff', R='f056
 DARK = LIGHT | dict(C='b5a7f7', N='7d80a3', R='ff6f52')
 # In SpriteCook's artwork every accessory is yellow: these three get their own colour, for light and dark theme.
 # Pink is not used: in the app it means clock-out.
-ACCESSORIES = dict(ball=('f0563a', 'ff6f52'), book=('2f62c9', '3f7cf0'), game=('3f9f4f', '5cc26c'), drink=('7cc4ee', '7cc4ee'))
+ACCESSORIES = dict(ball=('f0563a', 'ff6f52'), book=('2f62c9', '3f7cf0'), game=('3f9f4f', '5cc26c'), drink=('2f74d0', '3a82dc'))
 
 # The good frames of each sheet: poses are numbered in this order.
 SHEETS = dict(greeting=(0, 2, 3, 5), work=(0, 1, 3), ball=(0, 1, 2, 4), book=(0, 1, 2, 3, 6),
