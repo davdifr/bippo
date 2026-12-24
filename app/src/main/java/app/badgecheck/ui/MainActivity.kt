@@ -24,9 +24,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -171,13 +173,18 @@ private fun App(request: Screen?, onOpened: () -> Unit) {
             val today = time.toLocalDate()
             // On a short screen, such as a phone held sideways, the mascot would steal room from the buttons.
             val short = LocalWindowInfo.current.containerDpSize.height < 480.dp
-            Scene(mood, currentMascot(), time, withMascot = onToday && !short, short, TODAY_COLUMN, currentDecorations(), currentMine(today)?.today == true)
+            val withMascot = onToday && !short
+            val nugget = nuggetFlight(withMascot && mood == Mood.PARTY && currentMine(today)?.today == true)
+            // From the party itself: the mood changes a moment later, and the count would already show it.
+            val party by LocalContext.current.badgeApp.timeClock.party.collectAsStateWithLifecycle()
+            val inFlight by remember(nugget, withMascot) { derivedStateOf { withMascot && party && !nuggetCounted(nugget.intValue) } }
+            Scene(mood, currentMascot(), time, withMascot, short, TODAY_COLUMN, currentDecorations(), nugget)
             Column(Modifier.weight(1f).padding(margins).consumeWindowInsets(insets)) {
                 when {
                     guide -> GuideScreen(onClose = ::closeGuide)
                     opened != null -> DayScreen(opened, onEdited = { edited = it }, onClose = { open(null) })
                     collection -> CollectionScreen(today)
-                    screen == Screen.TODAY -> TodayScreen(mood, time, onEditDay = { day = it }, onCollection = { collection = true }, onGuide = { guide = true })
+                    screen == Screen.TODAY -> TodayScreen(mood, time, inFlight, onEditDay = { day = it }, onCollection = { collection = true }, onGuide = { guide = true })
                     screen == Screen.HISTORY -> screenStates.SaveableStateProvider(Screen.HISTORY) { HistoryScreen(onDay = { day = it }) }
                     else -> SettingsScreen(onGuide = { guide = true })
                 }

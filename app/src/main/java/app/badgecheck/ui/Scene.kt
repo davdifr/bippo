@@ -6,6 +6,7 @@ import android.view.ContextThemeWrapper
 import android.widget.ImageView
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.IntState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -112,9 +114,9 @@ fun currentTime(): LocalDateTime {
 }
 
 /** The widget's sky, at the top of every screen and up under the status bar. The mascot stands above the content, at most [column] wide.
- * With a [nugget] found today, it shows above its head while it celebrates. */
+ * The [nugget] found today is at that step of its [nuggetFlight], and the confetti wait for it. */
 @Composable
-fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boolean, short: Boolean, column: Dp, decorations: Set<Decoration>, nugget: Boolean) {
+fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boolean, short: Boolean, column: Dp, decorations: Set<Decoration>, nugget: IntState) {
     val sky = sky(time)
     val night = sky == Sky.NIGHT
     val darkTheme = isSystemInDarkTheme()
@@ -144,7 +146,7 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
     val shootingStar = ImageBitmap.imageResource(R.drawable.sky_piece_shooting_star)
     val motion = skyMotion(night)
     val frames = decorationFrames(decorations, sky.isDark)
-    val fallStep = confettiFall(mood == Mood.PARTY)
+    val fallStep = confettiFall(mood == Mood.PARTY && (nugget.intValue < 0 || nuggetCounted(nugget.intValue)))
     val clouds = when (sky) {
         Sky.SUNSET -> listOf(R.drawable.sky_piece_cloud_sunset, R.drawable.sky_piece_big_cloud_sunset)
         Sky.DUSK -> listOf(R.drawable.sky_piece_cloud_dusk, R.drawable.sky_piece_big_cloud_dusk)
@@ -194,7 +196,6 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
                 }
                 if (withMascot) {
                     decorations.forEach { grid.draw(it.frames[frames[it] ?: 0].art, it.position(mascot), lit = sky.isDark) }
-                    if (nugget && mood == Mood.PARTY) grid.draw(NUGGET, IntOffset(mascot.x + (MASCOT_WIDTH - NUGGET.width) / 2, mascot.y - NUGGET.height))
                 }
                 if (withMascot && fallStep >= 0) grid.confetti(fallStep, columns, groundRow)
             },
@@ -208,6 +209,11 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
                     .offset { IntOffset(mascot.x * pixel, topInset + mascot.y * pixel) }
                     .size(with(density) { (MASCOT_WIDTH * pixel).toDp() }, with(density) { (MASCOT_HEIGHT * pixel).toDp() }),
             )
+        }
+        if (withMascot) {
+            Canvas(Modifier.fillMaxWidth().height(maxHeight)) {
+                nuggetFlight(nugget.intValue, mascot, look?.form == MascotForm.OCTOPUS, TALL_SKY, PixelGrid(this, pixel, topInset)::plot)
+            }
         }
     }
 }
@@ -304,6 +310,8 @@ private fun confettiFall(party: Boolean): Int {
     val viewContext = LocalContext.current
     LaunchedEffect(party) {
         if (party && viewContext.animationsEnabled) {
+            // Whether there is a nugget to wait for is known a moment after the party starts.
+            delay(300)
             for (n in 0..FALL_STEPS) {
                 step = n
                 delay(80)

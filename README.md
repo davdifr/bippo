@@ -86,7 +86,7 @@ Mentre lavori la mascotte scava, e a giornata conclusa trova una pepita. Con le 
 tengono compagnia nell'app. La collezione si apre dal pulsante accanto alla data.
 
 <div align="center">
-<img src="images/pepite.png" width="520" alt="La pepita trovata all’uscita, tra i coriandoli, e la collezione con piantina, lampada e boccia col pesce">
+<img src="images/pepite.png" width="520" alt="La pepita trovata all’uscita, con «+1» accanto, e la collezione con piantina, lampada e boccia col pesce">
 </div>
 
 | Oggetto | Pepite | |

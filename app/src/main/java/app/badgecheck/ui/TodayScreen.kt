@@ -68,7 +68,7 @@ internal val TWO_COLUMNS = 640.dp
 private class Loaded(val workday: Workday?)
 
 @Composable
-fun TodayScreen(mood: Mood?, time: LocalDateTime, onEditDay: (LocalDate) -> Unit, onCollection: () -> Unit, onGuide: () -> Unit) {
+fun TodayScreen(mood: Mood?, time: LocalDateTime, nuggetInFlight: Boolean, onEditDay: (LocalDate) -> Unit, onCollection: () -> Unit, onGuide: () -> Unit) {
     val app = LocalContext.current.badgeApp
     val now by app.timeClock.now.collectAsStateWithLifecycle()
     val today = now.toLocalDate()
@@ -103,7 +103,7 @@ fun TodayScreen(mood: Mood?, time: LocalDateTime, onEditDay: (LocalDate) -> Unit
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                NuggetButton(today, onCollection)
+                NuggetButton(today, nuggetInFlight, onCollection)
             }
             PermissionsNotice(onGuide)
             loadedToday?.let { loaded ->

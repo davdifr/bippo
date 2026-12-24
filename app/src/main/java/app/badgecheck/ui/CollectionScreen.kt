@@ -1,5 +1,8 @@
 package app.badgecheck.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,10 +20,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -28,10 +35,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.badgecheck.animationsEnabled
 import app.badgecheck.badgeApp
 import app.badgecheck.domain.Decoration
 import app.badgecheck.domain.Mine
-import app.badgecheck.domain.NUGGET_PARTS
 import app.badgecheck.domain.balance
 import app.badgecheck.domain.nuggetCount
 import java.time.LocalDate
@@ -45,15 +52,24 @@ fun currentMine(today: LocalDate): Mine? {
     return mine
 }
 
-/** Next to the date on the Today screen: how many there are, and the way into the collection. */
+/** Next to the date on the Today screen: how many there are, and the way into the collection. The one [inFlight] is added when it arrives, with a little jump. */
 @Composable
-fun NuggetButton(today: LocalDate, onOpen: () -> Unit) {
+fun NuggetButton(today: LocalDate, inFlight: Boolean, onOpen: () -> Unit) {
     val app = LocalContext.current.badgeApp
     val prefs = app.settings.flow.collectAsStateWithLifecycle(null).value ?: return
     val mine = currentMine(today) ?: return
-    val balance = prefs.balance(mine.nuggets)
+    val balance = prefs.balance(mine.nuggets - if (inFlight && mine.today) 1 else 0)
+    val scale = remember { Animatable(1f) }
+    var waiting by remember { mutableStateOf(false) }
+    LaunchedEffect(inFlight) {
+        if (waiting && !inFlight && app.animationsEnabled) {
+            scale.animateTo(1.25f, tween(90))
+            scale.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 500f))
+        }
+        waiting = inFlight
+    }
     val description = "${nuggetCount(balance)}, apri la collezione"
-    Surface(onOpen, Modifier.semantics { contentDescription = description }, shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+    Surface(onOpen, Modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value }.semantics { contentDescription = description }, shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
         Row(
             Modifier.heightIn(min = 36.dp).padding(horizontal = 14.dp).clearAndSetSemantics {},
             Arrangement.spacedBy(8.dp),
@@ -84,13 +100,7 @@ fun CollectionScreen(today: LocalDate) {
                 PixelImage(NUGGET, 6.dp)
                 Text(nuggetCount(balance), style = MaterialTheme.typography.titleLarge)
             }
-            Text(
-                (if (mine.today) "Una l’hai trovata oggi. " else "") +
-                    "La mascotte ne trova una per ogni giornata conclusa, lunga o corta. Anche ferie e assenze contano. " +
-                    "Ogni bicchiere d’acqua ne vale una parte, fino a una al giorno." +
-                    if (mine.parts > 0) " Della prossima ne hai già il ${mine.parts * 100 / NUGGET_PARTS}%." else "",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text("+1 a fine giornata, +1 con tutta l’acqua del giorno.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             SectionCard {
                 Decoration.entries.forEach { decoration ->
                     val owned = decoration in prefs.owned
@@ -112,14 +122,17 @@ fun CollectionScreen(today: LocalDate) {
                         Box(Modifier.size(40.dp), Alignment.Center) { PixelImage(decoration.art, 4.dp) }
                         Column(Modifier.weight(1f)) {
                             Text(decoration.label, style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                when {
-                                    !owned -> nuggetCount(decoration.price)
-                                    hidden -> "Da parte"
-                                    else -> "In mostra"
-                                },
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            // Once bought, the button already tells whether it is out or put away.
+                            if (!owned) {
+                                Row(
+                                    Modifier.clearAndSetSemantics { contentDescription = nuggetCount(decoration.price) },
+                                    Arrangement.spacedBy(6.dp),
+                                    Alignment.CenterVertically,
+                                ) {
+                                    PixelImage(NUGGET, 2.dp)
+                                    Text("${decoration.price}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
                             if (largeText) button()
                         }
                         if (!largeText) button()
