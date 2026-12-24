@@ -70,10 +70,10 @@ class WaterBreak(
         val before = glasses.read(now.toLocalDate())
         val last = before.lastOrNull()?.moment
         if (!fromApp && last != null && Duration.between(last, now).abs().seconds < DOUBLE_TAP_SECONDS) return@withLock
-        keepWater(prefs, before.size)
+        keepWater(prefs, before.size, fromApp)
         glasses.add(Glass(now.truncatedTo(ChronoUnit.SECONDS), prefs.waterGoal))
         alerts.cancelWater()
-        move(prefs, Trip::drink)
+        move(prefs, Trip::drink, fromApp)
         plan(now, prefs, busy = false)
         redraw()
     }
@@ -149,18 +149,18 @@ class WaterBreak(
         }
     }
 
-    /** Without the break room there is nowhere to go: the mascot only drinks, at its desk. */
-    private fun room(prefs: AppSettings) = prefs.breakRoom.takeIf { context.hasBreakRoom() }
+    /** Without the break room widget the mascot only drinks, at its desk; unless the app is [watching], which shows the room itself. */
+    private fun room(prefs: AppSettings, watching: Boolean = false) = prefs.breakRoom.takeIf { watching || context.hasBreakRoom() }
 
     /** The glass counts right away, but the water of the cooler goes down when the mascot drinks. */
-    private fun keepWater(prefs: AppSettings, glasses: Int) = synchronized(lock) {
-        if (room(prefs) != null && _state.value.glassesBefore == null && BreakStep.DRINKING in trip.drink().ahead) {
+    private fun keepWater(prefs: AppSettings, glasses: Int, watching: Boolean) = synchronized(lock) {
+        if (room(prefs, watching) != null && _state.value.glassesBefore == null && BreakStep.DRINKING in trip.drink().ahead) {
             _state.value = _state.value.copy(glassesBefore = glasses)
         }
     }
 
-    private fun move(prefs: AppSettings, request: (Trip) -> Trip) {
-        val room = room(prefs)
+    private fun move(prefs: AppSettings, request: (Trip) -> Trip, watching: Boolean = false) {
+        val room = room(prefs, watching)
         synchronized(lock) {
             val asked = request(trip)
             if (asked == trip) return

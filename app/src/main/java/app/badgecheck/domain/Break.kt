@@ -43,8 +43,8 @@ enum class BreakStep {
 }
 
 /**
- * [breakRoom] is null without the break room widget: the mascot stays at its desk and drinks there. It is the same for a
- * whole trip, even if the setting changes in the meantime.
+ * [breakRoom] is null without the break room widget, unless the glass was marked in the app, which shows the room itself:
+ * the mascot stays at its desk and drinks there. It is the same for a whole trip, even if the setting changes in the meantime.
  */
 data class Break(
     val step: BreakStep = BreakStep.OFFICE,

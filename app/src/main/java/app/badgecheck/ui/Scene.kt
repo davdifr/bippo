@@ -2,11 +2,16 @@ package app.badgecheck.ui
 
 import android.content.Context
 import android.graphics.drawable.AnimationDrawable
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.LayerDrawable
 import android.view.ContextThemeWrapper
 import android.widget.ImageView
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -38,8 +43,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -63,18 +71,32 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.badgecheck.R
 import app.badgecheck.animationsEnabled
 import app.badgecheck.badgeApp
+import app.badgecheck.domain.Break
+import app.badgecheck.domain.BreakStep
 import app.badgecheck.domain.Decoration
 import app.badgecheck.domain.MascotForm
 import app.badgecheck.domain.MascotLook
 import app.badgecheck.domain.Mood
+import app.badgecheck.domain.Side
 import app.badgecheck.domain.displayed
 import app.badgecheck.domain.Sky
 import app.badgecheck.domain.sky
+import app.badgecheck.widget.BESIDE_COOLER
+import app.badgecheck.widget.BOTTLE_BOTTOM
+import app.badgecheck.widget.BOTTLE_HEIGHT
+import app.badgecheck.widget.BOTTLE_LEFT
+import app.badgecheck.widget.EDGE_ROWS
 import app.badgecheck.widget.MASCOT_HEIGHT
 import app.badgecheck.widget.MASCOT_WIDTH
+import app.badgecheck.widget.MIRROR_SHIFT
+import app.badgecheck.widget.PANORAMA
+import app.badgecheck.widget.ROOM_HEIGHT
+import app.badgecheck.widget.leftBehind
 import app.badgecheck.widget.pick
+import app.badgecheck.widget.shift
 import app.badgecheck.widget.style
 import java.time.LocalDateTime
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
@@ -96,6 +118,15 @@ private const val SHORT_SKY = 5
 private const val GROUND_ROWS = 2
 private const val FADE_ROWS = 3
 
+/** Rows of the break room above its floor, which is level with the ground here: the mascot stands on both the same way. */
+private const val ROOM_ABOVE = ROOM_HEIGHT - EDGE_ROWS - GROUND_ROWS
+
+/** Past its right end the wall of the room goes on: two lamps at a time. */
+private const val WALL_LAP = 58
+
+/** Columns the mascot walks in a second, when the time it has allows it. */
+private const val WALK_SPEED = 14f
+
 /** Columns between one cloud and the next, and groups of stars that dim in turn. */
 private const val CLOUD_SPACING = 25
 private const val STAR_GROUPS = 11
@@ -116,7 +147,8 @@ fun currentTime(): LocalDateTime {
 }
 
 /** The widget's sky, at the top of every screen and up under the status bar. The mascot stands above the content, at most [column] wide.
- * The [nugget] found today is at that step of its [nuggetFlight], and the confetti wait for it. */
+ * The [nugget] found today is at that step of its [nuggetFlight], and the confetti wait for it.
+ * When the mascot goes for a drink the scene follows it to the break room, and back. */
 @Composable
 fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boolean, short: Boolean, column: Dp, decorations: Set<Decoration>, nugget: IntState) {
     val sky = sky(time)
@@ -124,8 +156,15 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
     val darkTheme = isSystemInDarkTheme()
     val window = LocalActivity.current?.window
     val view = LocalView.current
+    val context = LocalContext.current
+    val animated = context.animationsEnabled
+    val pause by context.badgeApp.water.state.collectAsStateWithLifecycle()
+    val room = if (withMascot) roomArt(pause, sky, time.toLocalDate()) else null
+    // How much of the scene the room takes: it slides in when the mascot gets there, and out when it has left.
+    val roomShare by animateFloatAsState(if (pause.inBreakRoom) 1f else 0f, tween(if (animated) ROOM_SLIDE_MILLIS else 0, easing = LinearEasing), label = "room")
     SideEffect {
-        window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = !sky.isDark && !darkTheme }
+        val light = if (room != null && roomShare > 0.5f) room.light else !sky.isDark && !darkTheme
+        window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = light }
     }
     val density = LocalDensity.current
     val space = LocalWindowInfo.current.containerDpSize
@@ -159,8 +198,20 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
         val usedColumns = with(density) { minOf(columns, column.roundToPx() / pixel) }
         val left = (columns - usedColumns) / 2
         val mascot = IntOffset(left + usedColumns - MASCOT_WIDTH - 4, TALL_SKY + 1 - MASCOT_HEIGHT)
+        // The room comes in from its side, as if the eye followed the mascot there. Up to the seam it is the office, or the other way round.
+        val roomColumns = if (room != null) (roomShare * columns).roundToInt() else 0
+        val roomOnRight = pause.breakRoom != Side.LEFT
+        val seam = (if (roomOnRight) columns - roomColumns else roomColumns) * pixel.toFloat()
+        fun DrawScope.office(draw: DrawScope.() -> Unit) {
+            if (roomColumns < columns) clipRect(left = if (roomOnRight) 0f else seam, right = if (roomOnRight) seam else size.width, block = draw)
+        }
         Box(
             Modifier.fillMaxWidth().height(maxHeight).drawBehind {
+                val grid = PixelGrid(this, pixel, topInset)
+                if (room != null && roomColumns > 0) {
+                    clipRect(left = if (roomOnRight) seam else 0f, right = if (roomOnRight) size.width else seam) { grid.room(room, TALL_SKY, columns) }
+                }
+            }.drawBehind { office {
                 val grid = PixelGrid(this, pixel, topInset)
                 val groundRow = if (withMascot) TALL_SKY else rows
                 drawRect(background, size = Size(size.width, (topInset + groundRow * pixel).toFloat()))
@@ -200,21 +251,47 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
                     decorations.forEach { grid.draw(it.frames[frames[it] ?: 0].art, it.position(mascot), lit = sky.isDark) }
                 }
                 if (withMascot && fallStep >= 0) grid.confetti(fallStep, columns, groundRow)
-            },
+            } },
         )
+        val step = pause.step
+        // While it walks out and back in, what it was busy with waits on the ground.
+        val walksInOffice = animated && pause.breakRoom != null && (step == BreakStep.LEAVING || step == BreakStep.COMING_BACK)
         if (withMascot && mood != null && look != null) {
-            Mascot(
-                mood,
-                look,
-                pixel,
-                Modifier
-                    .offset { IntOffset(mascot.x * pixel, topInset + mascot.y * pixel) }
-                    .size(with(density) { (MASCOT_WIDTH * pixel).toDp() }, with(density) { (MASCOT_HEIGHT * pixel).toDp() }),
-            )
+            val size = Modifier.size(with(density) { (MASCOT_WIDTH * pixel).toDp() }, with(density) { (MASCOT_HEIGHT * pixel).toDp() })
+            fun at(column: Int) = Modifier.offset { IntOffset(column * pixel, topInset + mascot.y * pixel) }.then(size)
+            when {
+                step == BreakStep.OFFICE || !animated && step.inOffice && pause.breakRoom != null -> Mascot(mood, look, pixel, at(mascot.x))
+                // Without a room to go to it drinks where it is.
+                pause.breakRoom == null -> Figure(look, if (animated) R.array.mascot_drink else R.array.mascot_drink_0, at(mascot.x))
+                // Without animations it does not walk: it is next to the cooler for as long as the trip lasts.
+                !animated || !step.walks -> Figure(look, step.pose(animated), at(BESIDE_COOLER))
+                else -> key(step) {
+                    val towardsRight = step.towardsRight(pause.breakRoom)
+                    val leaving = step == BreakStep.LEAVING || step == BreakStep.GOING_BACK
+                    val place = if (step.inOffice) mascot.x else BESIDE_COOLER
+                    // Mirrored, the body is further right in its art.
+                    val standing = (place - if (towardsRight) MIRROR_SHIFT else 0).toFloat()
+                    val edge = if (towardsRight == leaving) columns.toFloat() else -MASCOT_WIDTH.toFloat()
+                    // On its way in it waits for the scene to change.
+                    val wait = if (leaving) 0 else ROOM_SLIDE_MILLIS
+                    val time = ((step.seconds(pause.breakRoom) ?: 0.0) * 1000).toInt() - wait
+                    Walker(
+                        look, towardsRight, if (leaving) standing else edge, if (leaving) edge else standing, wait, time,
+                        rest = at(place).takeIf { !leaving },
+                        place = { column -> Modifier.offset { IntOffset((column() * pixel).roundToInt(), topInset + mascot.y * pixel) }.then(size) },
+                    )
+                }
+            }
         }
         if (withMascot) {
+            val theme = LocalConfiguration.current.uiMode
+            val left = if (walksInOffice && mood != null && look != null) leftBehind(mood, look.form)?.second else null
+            val leftImage = left?.let { remember(it, theme) { (context.getDrawable(it) as BitmapDrawable).bitmap.asImageBitmap() } }
             Canvas(Modifier.fillMaxWidth().height(maxHeight)) {
-                nuggetFlight(nugget.intValue, mascot, look?.form == MascotForm.OCTOPUS, TALL_SKY, PixelGrid(this, pixel, topInset)::plot)
+                val grid = PixelGrid(this, pixel, topInset)
+                // In front, as when it works: hidden behind the mascot and then uncovered, they would seem to grow.
+                if (leftImage != null && mood != null && look != null) office { grid.draw(leftImage, IntOffset(mascot.x + look.form.shift(mood), mascot.y)) }
+                nuggetFlight(nugget.intValue, mascot, look?.form == MascotForm.OCTOPUS, TALL_SKY, grid::plot)
             }
         }
     }
@@ -325,7 +402,7 @@ private fun confettiFall(party: Boolean): Int {
 }
 
 /** Draws in whole pixels, starting from the status bar. */
-private class PixelGrid(private val canvas: DrawScope, private val pixel: Int, private val topInset: Int) {
+internal class PixelGrid(private val canvas: DrawScope, private val pixel: Int, private val topInset: Int) {
     fun plot(color: Color, x: Int, y: Int) =
         canvas.drawRect(color, Offset((x * pixel).toFloat(), (topInset + y * pixel).toFloat()), Size(pixel.toFloat(), pixel.toFloat()))
 
@@ -338,6 +415,19 @@ private class PixelGrid(private val canvas: DrawScope, private val pixel: Int, p
 
     fun draw(art: PixelArt, position: IntOffset, lit: Boolean = false) =
         art.forEach(lit) { color, x, y -> plot(color, position.x + x, position.y + y) }
+
+    /** The break room from the left edge, its floor on [groundRow]. Above it the wall goes on, as far up as the status bar needs. */
+    fun room(art: RoomArt, groundRow: Int, columns: Int) {
+        val top = groundRow - ROOM_ABOVE
+        fun strip(left: Int, from: Int, wide: Int) {
+            val place = IntOffset(left * pixel, topInset + top * pixel)
+            if (place.y > 0) canvas.drawImage(art.room, IntOffset(from, 0), IntSize(wide, 1), IntOffset(place.x, 0), IntSize(wide * pixel, place.y), filterQuality = FilterQuality.None)
+            canvas.drawImage(art.room, IntOffset(from, 0), IntSize(wide, ROOM_HEIGHT), place, IntSize(wide * pixel, ROOM_HEIGHT * pixel), filterQuality = FilterQuality.None)
+        }
+        strip(0, 0, PANORAMA)
+        for (left in PANORAMA until columns step WALL_LAP) strip(left, PANORAMA - WALL_LAP, WALL_LAP)
+        art.water?.let { draw(it, IntOffset(BOTTLE_LEFT, top + ROOM_HEIGHT - EDGE_ROWS - BOTTLE_BOTTOM - BOTTLE_HEIGHT)) }
+    }
 
     /** They sway as they fall and rest on the ground for a moment. */
     fun confetti(step: Int, columns: Int, groundRow: Int) {
@@ -507,17 +597,55 @@ private fun Mascot(mood: Mood, look: MascotLook, pixel: Int, modifier: Modifier)
                     }
                 },
         ) { view ->
-            // Reloaded only when it changes: otherwise the animation would restart at every hop.
-            if (view.tag != shownImage) {
-                view.tag = shownImage
-                view.setImageResource(look.pick(view.context, shownImage))
-                // Its own copy: hiding the shadow here must not hide it wherever else the same art is shown.
-                view.drawable?.mutate()
-                (view.drawable as? AnimationDrawable)?.start()
-            }
+            view.show(look, shownImage)
             view.drawable?.showShadow(lift == 0)
         }
     }
+}
+
+/** Reloaded only when it changes: otherwise the animation would restart at every hop. */
+private fun ImageView.show(look: MascotLook, art: Int) {
+    if (tag == art) return
+    tag = art
+    setImageResource(look.pick(context, art))
+    // Its own copy: hiding the shadow here must not hide it wherever else the same art is shown.
+    drawable?.mutate()
+    (drawable as? AnimationDrawable)?.start()
+}
+
+/** The steps of the break in which the mascot goes from one place to the other. */
+private val BreakStep.walks: Boolean
+    get() = this == BreakStep.LEAVING || this == BreakStep.ARRIVING || this == BreakStep.GOING_BACK || this == BreakStep.COMING_BACK
+
+/** What it does next to the cooler, as in the break room widget. */
+private fun BreakStep.pose(animated: Boolean): Int = when (this) {
+    BreakStep.DRINKING -> if (animated) R.array.mascot_drink else R.array.mascot_drink_0
+    BreakStep.CHEERING -> if (animated) R.array.mascot_party else R.array.mascot_party_0
+    else -> if (animated) R.array.mascot_greeting else R.array.mascot_greeting_0
+}
+
+/** One pose of the mascot, as it is: [art] has one version per shape and marking. */
+@Composable
+private fun Figure(look: MascotLook, art: Int, modifier: Modifier) = key(look) {
+    AndroidView({ mascotView(it, look) }, modifier) { it.show(look, art) }
+}
+
+/**
+ * One leg of the trip, [from] one column [to] another after a [wait], in at most [time] milliseconds. Whoever gets
+ * somewhere stops at its [rest]; whoever leaves is out of sight by then.
+ */
+@Composable
+private fun Walker(look: MascotLook, towardsRight: Boolean, from: Float, to: Float, wait: Int, time: Int, rest: Modifier?, place: (() -> Float) -> Modifier) {
+    val column = remember { Animatable(from) }
+    var arrived by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(wait.toLong())
+        val unhurried = (abs(to - from) / WALK_SPEED * 1000).toInt()
+        column.animateTo(to, tween(minOf(unhurried, time).coerceAtLeast(0), easing = LinearEasing))
+        arrived = true
+    }
+    if (arrived && rest != null) Figure(look, R.array.mascot_greeting_0, rest)
+    else Figure(look, if (towardsRight) R.array.mascot_walk_right else R.array.mascot_walk, place { column.value })
 }
 
 /** The shadow on the ground is part of the art, and the whole art rises when the mascot hops: in the air it is left out. */

@@ -90,11 +90,11 @@ class CoffeeWidget : GlanceAppWidget() {
 }
 
 /** Columns to the left of the mascot: just past the cooler. */
-private const val BESIDE_COOLER = 9
+internal const val BESIDE_COOLER = 9
 
 /** Rows of the room in tools/mascot.py. The last ones are the edge of the floor, which thins out like the grass next door. */
-private const val ROOM_HEIGHT = 39
-private const val EDGE_ROWS = 3
+internal const val ROOM_HEIGHT = 39
+internal const val EDGE_ROWS = 3
 
 /** Rows that always show: the snacks, a bit of wall above and the edge below. */
 private const val ROOM_ROWS = 22
@@ -171,10 +171,10 @@ private fun Title(text: String, size: Int, color: ColorProvider = WidgetColors.t
     Text(text, maxLines = 1, style = TextStyle(color, size.sp, FontWeight.Bold))
 
 /** The bottle of the cooler in tools/mascot.py: columns, rows, and where it is from the left and from the edge of the floor. */
-private const val BOTTLE_WIDTH = 6
-private const val BOTTLE_HEIGHT = 7
-private const val BOTTLE_LEFT = 3
-private const val BOTTLE_BOTTOM = 11
+internal const val BOTTLE_WIDTH = 6
+internal const val BOTTLE_HEIGHT = 7
+internal const val BOTTLE_LEFT = 3
+internal const val BOTTLE_BOTTOM = 11
 
 /** The water left. It changes light with the room, and goes down while the mascot drinks. */
 @Composable

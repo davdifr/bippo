@@ -239,31 +239,34 @@ internal fun MascotFigure(look: MascotLook, art: Int, animated: Boolean, height:
 }
 
 /** Columns to the right of the classic mascot's, where this one holds the same things: left behind, they must not jump. */
-private fun MascotForm.shift(mood: Mood): Int = when {
+internal fun MascotForm.shift(mood: Mood): Int = when {
     this == MascotForm.CLASSIC || mood == Mood.HEADPHONES -> 0
     mood == Mood.BALL -> -1
     else -> 1
 }
 
-/** What stays on the ground while the mascot is away: whatever it was busy with. [animated]: with its small gesture. */
+/** What the mascot was busy with, as it stays on the ground while it is away: with its small gesture, if it has one, and still. */
+internal fun leftBehind(mood: Mood, form: MascotForm): Pair<Int?, Int>? = when (mood) {
+    Mood.WORK -> R.layout.mascot_left_motion_work to R.drawable.mascot_left_work
+    Mood.LUNCH -> R.layout.mascot_left_motion_lunch to R.drawable.mascot_left_lunch
+    Mood.BALL -> R.layout.mascot_left_motion_ball to R.drawable.mascot_left_ball
+    Mood.COFFEE -> R.layout.mascot_left_motion_coffee to R.drawable.mascot_left_coffee
+    Mood.BOOK -> R.layout.mascot_left_motion_book to R.drawable.mascot_left_book
+    Mood.GAME -> R.layout.mascot_left_motion_game to R.drawable.mascot_left_game
+    Mood.DRAWING -> null to R.drawable.mascot_left_drawing
+    Mood.HEADPHONES -> when (form) {
+        MascotForm.CLASSIC -> R.layout.mascot_left_motion_headphones to R.drawable.mascot_left_headphones
+        MascotForm.OCTOPUS -> R.layout.mascot_left_motion_headphones_octopus to R.drawable.mascot_left_headphones_octopus
+    }
+    Mood.GREETING, Mood.PARTY, Mood.NIGHT -> null
+}
+
+/** What stays on the ground while the mascot is away. [animated]: with its small gesture. */
 @Composable
 private fun LeftBehind(mood: Mood, form: MascotForm, animated: Boolean, height: Dp) {
     val (wide, tall) = crispSize(height, LocalContext.current.resources.displayMetrics.density)
     val size = GlanceModifier.size(wide, tall)
-    val (motion, still) = when (mood) {
-        Mood.WORK -> R.layout.mascot_left_motion_work to R.drawable.mascot_left_work
-        Mood.LUNCH -> R.layout.mascot_left_motion_lunch to R.drawable.mascot_left_lunch
-        Mood.BALL -> R.layout.mascot_left_motion_ball to R.drawable.mascot_left_ball
-        Mood.COFFEE -> R.layout.mascot_left_motion_coffee to R.drawable.mascot_left_coffee
-        Mood.BOOK -> R.layout.mascot_left_motion_book to R.drawable.mascot_left_book
-        Mood.GAME -> R.layout.mascot_left_motion_game to R.drawable.mascot_left_game
-        Mood.DRAWING -> null to R.drawable.mascot_left_drawing
-        Mood.HEADPHONES -> when (form) {
-            MascotForm.CLASSIC -> R.layout.mascot_left_motion_headphones to R.drawable.mascot_left_headphones
-            MascotForm.OCTOPUS -> R.layout.mascot_left_motion_headphones_octopus to R.drawable.mascot_left_headphones_octopus
-        }
-        Mood.GREETING, Mood.PARTY, Mood.NIGHT -> return Spacer(size)
-    }
+    val (motion, still) = leftBehind(mood, form) ?: return Spacer(size)
     if (animated && motion != null) AndroidRemoteViews(RemoteViews(LocalContext.current.packageName, motion), size)
     else Image(ImageProvider(still), null, size, ContentScale.FillBounds)
 }
