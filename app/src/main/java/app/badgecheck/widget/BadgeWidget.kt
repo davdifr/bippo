@@ -1,5 +1,6 @@
 package app.badgecheck.widget
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
@@ -25,6 +26,7 @@ import androidx.glance.action.clickable
 import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.LocalAppWidgetOptions
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
@@ -66,6 +68,7 @@ import app.badgecheck.domain.Mood
 import app.badgecheck.domain.Summary
 import app.badgecheck.domain.dayView
 import app.badgecheck.domain.duration
+import app.badgecheck.domain.hasNugget
 import app.badgecheck.domain.Sky
 import app.badgecheck.domain.sky
 import app.badgecheck.domain.mood
@@ -138,13 +141,13 @@ class BadgeWidget : GlanceAppWidget() {
             val prefs by settings.flow.collectAsState(initialPrefs)
             val party by timeClock.party.collectAsState()
             val pause by context.badgeApp.water.state.collectAsState()
-            WidgetContent(dayView(workday, now), summary(week), hourBank, mood(workday, now, prefs, party), sky(now), prefs.mascot ?: MascotLook.ORIGINAL, context.animationsEnabled, pause)
+            WidgetContent(dayView(workday, now), summary(week), hourBank, mood(workday, now, prefs, party), sky(now), prefs.mascot ?: MascotLook.ORIGINAL, context.animationsEnabled, pause, workday?.hasNugget == true)
         }
     }
 }
 
 @Composable
-internal fun WidgetContent(dayView: DayView, week: Summary, hourBank: HourBank, mood: Mood, sky: Sky, look: MascotLook, animated: Boolean = true, pause: Break = Break()) {
+internal fun WidgetContent(dayView: DayView, week: Summary, hourBank: HourBank, mood: Mood, sky: Sky, look: MascotLook, animated: Boolean = true, pause: Break = Break(), nugget: Boolean = true) {
     val space = LocalSize.current
     val backdrop = GlanceModifier
         .fillMaxSize()
@@ -160,13 +163,16 @@ internal fun WidgetContent(dayView: DayView, week: Summary, hourBank: HourBank, 
             else -> LeftBehind(mood, look.form, animated, it)
         }
     }
-    val scene: @Composable (Int, Dp) -> Unit = { columns, height -> Scene(mood, look, sky, animated, columns, height, pause) }
-    val panorama: @Composable (Dp, GlanceModifier) -> Unit = { pixel, place -> Panorama(mood, look, sky, animated, pixel, place, pause) }
+    val scene: @Composable (Int, Dp) -> Unit = { columns, height -> Scene(mood, look, sky, animated, columns, height, pause, nugget) }
+    val panorama: @Composable (Dp, Int, GlanceModifier) -> Unit = { pixel, rows, place ->
+        val art = if (nugget) NuggetArt.of(rows, narrow = space.width / pixel < NUGGET_COLUMNS) else null
+        Panorama(mood, look, sky, animated, pixel, place, pause, art)
+    }
     // On a day off clocking in is the exception, and clocking out is only needed at the end of the day: until then, no button should call for attention.
     val inviting = !mood.leisure && (dayView.alert || dayView.buttons.none { it.action == BadgeAction.CLOCK_OUT })
     // While the mascot is away nothing changes here: rebuilt at every step, what it left would start its gesture over each time.
     val step = pause.step.takeIf { it.inOffice || pause.breakRoom == null }
-    Fresh(listOf(dayView, week, hourBank, mood, sky, look, animated, space, fontScale, step ?: "away")) {
+    Fresh(listOf(dayView, week, hourBank, mood, sky, look, animated, space, fontScale, nugget, step ?: "away")) {
         when {
             space.height < WidgetFormats.SQUARE.height ->
                 RowLayout(dayView, space.width, inviting, scene, backdrop)
@@ -316,7 +322,7 @@ private const val FADE_COLUMNS = 3
 
 /** The mascot under the sky, at the end of the 4×1. The artwork rests on the bottom and is taller than the widget, which cuts its top off. */
 @Composable
-private fun Scene(mood: Mood, look: MascotLook, sky: Sky, animated: Boolean, columns: Int, height: Dp, pause: Break) {
+private fun Scene(mood: Mood, look: MascotLook, sky: Sky, animated: Boolean, columns: Int, height: Dp, pause: Break, nugget: Boolean) {
     val (art, motion) = when {
         mood == Mood.NIGHT -> when (columns) {
             NARROW -> R.drawable.sky_night_26 to R.layout.sky_motion_night_26
@@ -359,6 +365,9 @@ private fun Scene(mood: Mood, look: MascotLook, sky: Sky, animated: Boolean, col
     // Only as wide as the sky, or it would walk over text and buttons.
     Box(GlanceModifier.width(pixel * columns).fillMaxHeight(), contentAlignment = Alignment.BottomEnd) {
         InOffice(pause, mood, look, animated, pixel, right = 2)
+        // Only in the widest sky "+1" fits between the moon and the mascot. Half a row less does not show.
+        val nuggetArt = if (nugget && mood == Mood.PARTY) NuggetArt.of((actualHeight / pixel).roundToInt(), narrow = columns != WIDE) else null
+        if (nuggetArt != null) Nugget(look, nuggetArt, animated, pixel, right = 2)
     }
 }
 
@@ -386,7 +395,7 @@ private enum class PanoramaArt(val background: Int, val panorama: Int, val motio
  * The sky fills the height left over by the rest; the artwork rests on the ground and is cut on the left and at the top.
  */
 @Composable
-private fun Panorama(mood: Mood, look: MascotLook, sky: Sky, animated: Boolean, pixel: Dp, modifier: GlanceModifier, pause: Break) {
+private fun Panorama(mood: Mood, look: MascotLook, sky: Sky, animated: Boolean, pixel: Dp, modifier: GlanceModifier, pause: Break, nugget: NuggetArt?) {
     val art = PanoramaArt.of(if (mood == Mood.NIGHT) Sky.NIGHT else sky)
     val size = GlanceModifier.size(pixel * PANORAMA, pixel * SKY_HEIGHT)
     val background = ImageProvider(art.background)
@@ -406,6 +415,7 @@ private fun Panorama(mood: Mood, look: MascotLook, sky: Sky, animated: Boolean, 
             if (art == PanoramaArt.NIGHT) Celestial(R.drawable.sky_moon, pixel, 11, 12, bottom = 3, GlanceModifier.background(background))
             if (animated && mood == Mood.PARTY) Confetti(pixel)
             InOffice(pause, mood, look, animated, pixel, right = 3)
+            if (nugget != null && mood == Mood.PARTY) Nugget(look, nugget, animated, pixel, right = 3)
         }
         Box(GlanceModifier.fillMaxWidth().height(pixel * FRINGE_ROWS), contentAlignment = Alignment.TopEnd) {
             Image(
@@ -423,6 +433,43 @@ private fun Confetti(pixel: Dp) {
         RemoteViews(LocalContext.current.packageName, R.layout.sky_confetti),
         GlanceModifier.size(pixel * PANORAMA, pixel * SKY_HEIGHT),
     )
+}
+
+/** Columns and rows of the nugget in tools/mascot.py, and how many a panorama needs to keep "+1" clear of the moon. */
+private const val NUGGET_WIDTH = 30
+private const val NUGGET_COLUMNS = 47
+
+/** Where the nugget stops, by the room there is: [narrow] skies would put "+1" on the moon, low ones would cut it. */
+private enum class NuggetArt(val motion: Int, val still: Int) {
+    WIDE(R.layout.sky_nugget, R.drawable.sky_nugget_still),
+    NARROW(R.layout.sky_nugget_narrow, R.drawable.sky_nugget_narrow_still),
+    WIDE_LOW(R.layout.sky_nugget_low, R.drawable.sky_nugget_low_still),
+    NARROW_LOW(R.layout.sky_nugget_narrow_low, R.drawable.sky_nugget_narrow_low_still);
+
+    companion object {
+        /** None where not even the low one would be seen whole. */
+        fun of(rows: Int, narrow: Boolean): NuggetArt? = when {
+            rows >= 19 -> if (narrow) NARROW else WIDE
+            rows >= 17 -> if (narrow) NARROW_LOW else WIDE_LOW
+            else -> null
+        }
+    }
+}
+
+/** The height the Home screen really gives, which can be well above the one of the format. */
+private val actualHeight: Dp
+    @Composable get() = maxOf(LocalSize.current.height, LocalAppWidgetOptions.current.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).dp)
+
+/** The nugget of the day passes in front of the mascot and stops above its head, next to "+1". Without animations it just stays there. */
+@Composable
+private fun Nugget(look: MascotLook, art: NuggetArt, animated: Boolean, pixel: Dp, right: Int) {
+    val size = GlanceModifier.size(pixel * NUGGET_WIDTH, pixel * SKY_HEIGHT)
+    // The octopus has its head one pixel further to the right.
+    val end = pixel * (if (look.form == MascotForm.OCTOPUS) right - 1 else right)
+    Box(GlanceModifier.fillMaxSize().padding(end = end), contentAlignment = Alignment.BottomEnd) {
+        if (animated) AndroidRemoteViews(RemoteViews(LocalContext.current.packageName, art.motion), size)
+        else Image(ImageProvider(art.still), null, size, ContentScale.FillBounds)
+    }
 }
 
 /** Sun or moon, on the left, [bottom] rows above the grass. */
@@ -538,7 +585,7 @@ private fun SceneLayout(
     week: Summary,
     hourBank: HourBank,
     inviting: Boolean,
-    panorama: @Composable (Dp, GlanceModifier) -> Unit,
+    panorama: @Composable (Dp, Int, GlanceModifier) -> Unit,
     modifier: GlanceModifier,
 ) {
     val scale = fontScale
@@ -590,7 +637,8 @@ private fun SceneLayout(
     Column(modifier, verticalAlignment = Alignment.CenterVertically) {
         if (withScene) {
             val density = LocalContext.current.resources.displayMetrics.density
-            panorama((floor(pixel.value * density) / density).dp, GlanceModifier.defaultWeight())
+            val crisp = (floor(pixel.value * density) / density).dp
+            panorama(crisp, ((actualHeight - below) / crisp).toInt() - FRINGE_ROWS, GlanceModifier.defaultWeight())
         }
         Column(GlanceModifier.fillMaxWidth().padding(padding, 4.dp, padding, padding)) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

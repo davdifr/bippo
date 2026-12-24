@@ -17,7 +17,7 @@ fun nuggets(workdays: List<Workday>, today: LocalDate): Int {
 }
 
 /** An estimated time has to be reviewed first. Absences count, unless the day was off anyway: resting must not cost anything. */
-private val Workday.hasNugget: Boolean
+val Workday.hasNugget: Boolean
     get() = if (mode == WorkMode.ABSENT) workingDay else total != null && !isEstimated
 
 /** Clocked with a tap at that moment, or noticed by the geofence: not just typed in later. */

@@ -144,7 +144,14 @@ PANORAMA, PANORAMA_RIGHT, CLOUD_SPACING, CLOUDS_HEIGHT = 200, 3, 25, 7
 CLOUD_STEP = 1500
 # The confetti of the clock-out, in the colours of the app's: how many, milliseconds for each pixel they fall, and how long they lie on the grass.
 CONFETTI, CONFETTI_STEP, CONFETTI_REST = 160, 80, 1200
+# They wait for the nugget to be counted.
+CONFETTI_DELAY = 2500
 CONFETTI_TINTS = ('ffc845', 'f0563a', '3f7cf0', '3f9f4f')
+# The nugget and its "+1", the same as in the app: DecorationArt.kt and NuggetFlight.kt.
+NUGGET = ('..yyy.', '.ywwyy', 'yywyyY', 'yyyyYY', '.YYYY.')
+PLUS_ONE = ('..#.....#.', '..#....##.', '#####...#.', '..#.....#.', '..#....###')
+NUGGET_TINTS = dict(y='ffc845', Y='e09a1f', w='fff1c2', S='7a4312')
+NUGGET_WIDTH = 30
 # Where the mascot stands: free columns on the right, rows of ground under its feet.
 RIGHT, BELOW = 2, 1
 # Background, ground, sun or moon, cloud, stars, and the bands of the sky from the ground up: light and dark theme.
@@ -486,6 +493,28 @@ def confetti():
             if y >= 0 and x < PANORAMA:
                 frame[x, y] = (n * n + n // 3) % len(CONFETTI_TINTS)
         frames.append(frame)
+    return frames
+
+
+def nugget(narrow, low):
+    """The nugget found at the clock-out, as in the app (NuggetFlight.kt): it rises in front of the mascot, settles above its head
+    next to "+1", then both fade. Pixels, opacity and milliseconds of each frame. The classic mascot stands on the last columns.
+
+    Where the sky is [narrow] the writing would end up on the moon or outside: there the nugget leans to the right as it
+    rises, and the two together stand above the head. In a [low] sky it stops right on the head, or the top would cut it."""
+    ground, home = SKY_HEIGHT - 2, NUGGET_WIDTH - WIDTH + 4
+    path = list(zip((34, 31, 27, 23, 20, 18, 18, 19) if low else (34, 30, 25, 21, 18, 16, 16, 17), (0, 0, 0, 2, 5, 7, 8, 8) if narrow else (0,) * 8))
+    frames = [({}, 1, 300)]
+    for n, (y, x) in enumerate(path + [(path[-1][0] - up, path[-1][1]) for up in (1, 2, 3)]):
+        settled = n >= len(path) - 1
+        frame = {(home + x + i, y + j): c for j, row in enumerate(NUGGET) for i, c in enumerate(row) if c != '.' and y + j <= ground}
+        if settled:
+            left = home + x - len(PLUS_ONE[0]) - (2 if narrow else 3)
+            written = {(left + i, y + j) for j, row in enumerate(PLUS_ONE) for i, c in enumerate(row) if c == '#'}
+            shade = {(i + a, j + b) for i, j in written for a, b in ((1, 0), (0, 1), (1, 1)) if j + b < y + len(PLUS_ONE)}
+            frame |= dict.fromkeys(shade, 'S') | {(i, j): 'Y' if j == y + len(PLUS_ONE) - 1 else 'y' for i, j in written}
+        fading = n - len(path) + 1
+        frames.append((frame, 1 - max(fading, 0) / 4, 1500 if fading == 0 else 50))
     return frames
 
 
@@ -863,11 +892,34 @@ def resources(res):
     # Not oneshot, which would leave the last frame on: the long pause outlasts the party.
     (res / 'drawable' / 'sky_confetti.xml').write_text(HEADER.format('One shower of confetti, then nothing.') + f'''<animation-list xmlns:android="http://schemas.android.com/apk/res/android"
     android:oneshot="false">
+    <item android:drawable="@android:color/transparent" android:duration="{CONFETTI_DELAY}" />
 {items}
     <item android:drawable="@android:color/transparent" android:duration="60000" />
 </animation-list>
 ''')
     (res / 'layout' / 'sky_confetti.xml').write_text(animation('sky_confetti'))
+    for name in ('sky_nugget', 'sky_nugget_narrow', 'sky_nugget_low', 'sky_nugget_narrow_low'):
+        items = ''
+        for n, (pixels, opacity, ms) in enumerate(nugget('narrow' in name, 'low' in name)):
+            if pixels:
+                png(res / 'drawable-nodpi' / f'{name}_{n}.png', [rows(pixels, NUGGET_TINTS, width=NUGGET_WIDTH, height=SKY_HEIGHT)])
+                items += f'''    <item android:duration="{ms}">
+        <bitmap android:alpha="{opacity}" android:antialias="false" android:filter="false" android:src="@drawable/{name}_{n}" />
+    </item>
+'''
+            else:
+                items += f'    <item android:drawable="@android:color/transparent" android:duration="{ms}" />\n'
+        (res / 'drawable' / f'{name}.xml').write_text(HEADER.format('The nugget of the day, then nothing.') + f'''<animation-list xmlns:android="http://schemas.android.com/apk/res/android"
+    android:oneshot="false">
+{items}    <item android:drawable="@android:color/transparent" android:duration="60000" />
+</animation-list>
+''')
+        (res / 'layout' / f'{name}.xml').write_text(animation(name))
+        (res / 'drawable' / f'{name}_still.xml').write_text(HEADER.format('The nugget of the day where it stops.') + f'''<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:antialias="false"
+    android:filter="false"
+    android:src="@drawable/{name}_8" />
+''')
     held = all_poses | dict(headphones_octopus=octopuses['headphones'])
     left = {state: left_behind(held[state][0]) for state in LEFT_BEHIND}
     motions = left_motions(left)

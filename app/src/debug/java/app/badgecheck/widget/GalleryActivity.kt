@@ -56,6 +56,7 @@ import kotlinx.coroutines.launch
  * Debug build only: every widget state at an exact size.
  * `adb shell am start -n app.badgecheck/.widget.GalleryActivity --ei width 396 --ei height 66`
  * With `--es step WAITING` the mascot is on its water break; with `--ez coffee true` it is the break room, in several coats.
+ * With `--ez party true` only the clock-out.
  */
 @OptIn(ExperimentalLayoutApi::class)
 class GalleryActivity : ComponentActivity() {
@@ -77,14 +78,16 @@ class GalleryActivity : ComponentActivity() {
         val animated = !intent.getBooleanExtra("still", false)
         val pause = intent.getStringExtra("step")?.let { Break(BreakStep.valueOf(it), Side.RIGHT) } ?: Break()
         val coffee = intent.getBooleanExtra("coffee", false)
+        val options = Bundle().apply { putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, size.height.value.toInt()) }
+        val party = intent.getBooleanExtra("party", false)
         val forced = intent.getStringExtra("sky")?.let(Sky::valueOf)
         lifecycleScope.launch {
             val samples = if (coffee) List(8) { n ->
-                CoffeeSample(n, pause, forced ?: Sky.DAY, looks[(first + n * 7) % looks.size], animated).compose(this@GalleryActivity, size = format)
-            } else states().mapIndexed { n, (dayView, mood, itsSky) ->
+                CoffeeSample(n, pause, forced ?: Sky.DAY, looks[(first + n * 7) % looks.size], animated).compose(this@GalleryActivity, options = options, size = format)
+            } else states().filter { !party || it.second == Mood.PARTY }.mapIndexed { n, (dayView, mood, itsSky) ->
                 val sky = forced ?: itsSky
                 // Steps of 7 go through every coat and marking.
-                Sample(dayView, mood, sky, looks[(first + n * 7) % looks.size], animated, pause).compose(this@GalleryActivity, size = format)
+                Sample(dayView, mood, sky, looks[(first + n * 7) % looks.size], animated, pause).compose(this@GalleryActivity, options = options, size = format)
             }
             setContent {
                 FlowRow(
