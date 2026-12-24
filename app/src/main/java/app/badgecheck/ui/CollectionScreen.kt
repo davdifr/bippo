@@ -81,9 +81,9 @@ fun NuggetButton(today: LocalDate, inFlight: Boolean, onOpen: () -> Unit) {
     }
 }
 
-/** What nuggets are for. The scene above shows at once what is bought or put away. Back or the Today tab close it. */
+/** What nuggets are for. The scene above shows at once what is bought or put away. Its button, Back or the Today tab close it. */
 @Composable
-fun CollectionScreen(today: LocalDate) {
+fun CollectionScreen(today: LocalDate, onClose: () -> Unit) {
     val app = LocalContext.current.badgeApp
     val prefs = app.settings.flow.collectAsStateWithLifecycle(null).value ?: return
     val mine = currentMine(today) ?: return
@@ -139,6 +139,7 @@ fun CollectionScreen(today: LocalDate) {
                     }
                 }
             }
+            SecondaryButton("Torna a Oggi", Modifier.fillMaxWidth(), onClick = onClose)
         }
     }
 }

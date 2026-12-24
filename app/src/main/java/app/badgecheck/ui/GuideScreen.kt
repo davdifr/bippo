@@ -22,7 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -90,7 +89,7 @@ fun PermissionsNotice(onGuide: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(4.dp)) {
             missingRequirements.forEach { Text(it) }
-            TextButton(onGuide) { Text("Sistema i permessi") }
+            TextLink("Sistema i permessi", onClick = onGuide)
         }
     }
 }
@@ -113,7 +112,7 @@ fun GuideScreen(onClose: () -> Unit) {
             Text(if (firstTime) "Ecco Bippo" else "Prepara Bippo", Modifier.asHeading(), style = MaterialTheme.typography.displaySmall)
             if (firstTime) {
                 Text("Segni l’entrata e Bippo ti dice a che ora esci, poi ti ricorda di timbrare. Per avvisarti servono due permessi: puoi darli anche dopo.")
-                TextButton(onClose) { Text("Più tardi") }
+                TextLink("Più tardi", onClick = onClose)
             }
             SectionCard { NotificationsStep(round) }
             SectionCard { OnTimeStep(round) }

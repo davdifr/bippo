@@ -3,12 +3,12 @@ package app.badgecheck.ui
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -36,20 +36,22 @@ fun CalendarSection(prefs: AppSettings, onSelect: (PhoneCalendar?) -> Unit) {
     val request = rememberLauncherForActivityResult(RequestPermission()) { permission = it }
     val calendars by produceState<List<PhoneCalendar>?>(null, permission) { value = reader.calendars() }
 
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Ferie e PAR dal calendario", Modifier.asHeading(), style = MaterialTheme.typography.titleMedium)
         Text(
             "Cerca “Ferie” o “PAR” nel titolo. Tutto il giorno: assente e nessun avviso. Poche ore: uscita anticipata.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (!permission) {
-            Button({ request.launch(Manifest.permission.READ_CALENDAR) }) { Text("Scegli il calendario") }
+            SecondaryButton("Scegli il calendario") { request.launch(Manifest.permission.READ_CALENDAR) }
             return
         }
         val found = calendars ?: return
         val selected = selectedCalendar(prefs, found)
-        CalendarRow("Nessuno", null, prefs.calendar == null) { onSelect(null) }
-        found.forEach { CalendarRow(it.name, it.account, it == selected) { onSelect(it) } }
+        Column {
+            CalendarRow("Nessuno", null, prefs.calendar == null) { onSelect(null) }
+            found.forEach { CalendarRow(it.name, it.account, it == selected) { onSelect(it) } }
+        }
         if (prefs.calendar != null && selected == null) {
             Text("Il calendario scelto non è su questo telefono.", color = MaterialTheme.colorScheme.error)
         }

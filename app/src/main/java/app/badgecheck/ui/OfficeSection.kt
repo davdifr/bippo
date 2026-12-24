@@ -9,10 +9,10 @@ import androidx.activity.result.contract.ActivityResultContracts.RequestMultiple
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -107,11 +107,12 @@ fun OfficeSection(prefs: AppSettings, onUpdate: ((AppSettings) -> AppSettings) -
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         when (status) {
-            OfficeStatus.NO_LOCATION -> Button({ disclosing = true }) { Text("Consenti la posizione") }
-            OfficeStatus.NO_BACKGROUND -> Button({ disclosing = true }) { Text("Consenti sempre") }
-            OfficeStatus.LOCATION_OFF -> Button({
+            // Grey pills, like the other steps of the guide: the filled one is for the action that closes a screen.
+            OfficeStatus.NO_LOCATION -> SecondaryButton("Consenti la posizione") { disclosing = true }
+            OfficeStatus.NO_BACKGROUND -> SecondaryButton("Consenti sempre") { disclosing = true }
+            OfficeStatus.LOCATION_OFF -> SecondaryButton("Accendi la posizione") {
                 context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-            }) { Text("Accendi la posizione") }
+            }
             OfficeStatus.NO_OFFICE, OfficeStatus.ACTIVE -> Unit
         }
         if (status != OfficeStatus.NO_LOCATION) {
@@ -163,6 +164,7 @@ private fun OfficeCoordinates(office: Office?, onSave: (Office) -> Unit) {
     OutlinedTextField(
         text,
         { text = it },
+        Modifier.fillMaxWidth(),
         label = { Text("Coordinate della sede") },
         placeholder = { Text("45.464200, 9.190000") },
         supportingText = { Text("Da Google Maps: tieni premuto sul punto e copia i due numeri.") },
@@ -170,7 +172,7 @@ private fun OfficeCoordinates(office: Office?, onSave: (Office) -> Unit) {
         singleLine = true,
     )
     if (loaded != null && text != office?.coordinate) {
-        Button({ focusManager.clearFocus(); onSave(loaded) }) { Text("Salva coordinate") }
+        PrimaryButton("Salva coordinate") { focusManager.clearFocus(); onSave(loaded) }
     }
 }
 

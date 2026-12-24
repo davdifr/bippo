@@ -83,7 +83,7 @@ fun SettingsScreen(onGuide: () -> Unit) {
         BoxWithConstraints(Modifier.widthIn(max = TODAY_COLUMN - 48.dp).fillMaxWidth(), Alignment.TopCenter) {
             val sideBySide = maxWidth >= TWO_COLUMNS - 48.dp
             Column(if (sideBySide) Modifier else Modifier.widthIn(max = 480.dp), Arrangement.spacedBy(16.dp)) {
-                Text("Impostazioni", Modifier.fillMaxWidth().asHeading(), style = MaterialTheme.typography.displaySmall)
+                Text("Impostazioni", Modifier.fillMaxWidth().asHeading(), style = MaterialTheme.typography.headlineMedium)
                 loadedSettings?.let { Sections(it, sideBySide, ::updateSettings) }
                 SecondaryButton("Controlla i permessi", Modifier.fillMaxWidth(), onClick = onGuide)
                 PrivacyLink()
@@ -95,7 +95,7 @@ fun SettingsScreen(onGuide: () -> Unit) {
 @Composable
 internal fun PrivacyLink() {
     val browser = LocalUriHandler.current
-    TextButton({ runCatching { browser.openUri(PRIVACY_POLICY) } }) { Text("Informativa sulla privacy") }
+    TextLink("Informativa sulla privacy") { runCatching { browser.openUri(PRIVACY_POLICY) } }
 }
 
 @Composable

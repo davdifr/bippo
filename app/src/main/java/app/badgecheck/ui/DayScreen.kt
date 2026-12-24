@@ -105,7 +105,7 @@ private fun DayForm(
             clockOut = it
         }
         if (today && clockOut != null) {
-            TextButton({ clockOut = null }) { Text("Togli l’uscita: sono ancora al lavoro") }
+            TextLink("Togli l’uscita: sono ancora al lavoro") { clockOut = null }
         }
     }
     OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Nota") })

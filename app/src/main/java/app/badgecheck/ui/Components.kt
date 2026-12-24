@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -25,6 +26,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +40,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 private val hairline: BorderStroke
@@ -63,6 +66,11 @@ fun SecondaryButton(text: String, modifier: Modifier = Modifier, active: Boolean
         enabled = active,
         contentPadding = if (tight) PaddingValues(8.dp) else ButtonDefaults.ContentPadding,
     ) { Text(text, textAlign = TextAlign.Center) }
+
+/** A text button under a paragraph or a title: its label lines up with the text above, not with its own padding. */
+@Composable
+fun TextLink(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    TextButton(onClick, modifier.offset(x = -ButtonDefaults.TextButtonContentPadding.calculateLeftPadding(LayoutDirection.Ltr))) { Text(text) }
 
 /** Round button with a single symbol: [description] is what TalkBack reads. */
 @Composable

@@ -183,7 +183,7 @@ private fun App(request: Screen?, onOpened: () -> Unit) {
                 when {
                     guide -> GuideScreen(onClose = ::closeGuide)
                     opened != null -> DayScreen(opened, onEdited = { edited = it }, onClose = { open(null) })
-                    collection -> CollectionScreen(today)
+                    collection -> CollectionScreen(today, onClose = { collection = false })
                     screen == Screen.TODAY -> TodayScreen(mood, time, inFlight, onEditDay = { day = it }, onCollection = { collection = true }, onGuide = { guide = true })
                     screen == Screen.HISTORY -> screenStates.SaveableStateProvider(Screen.HISTORY) { HistoryScreen(onDay = { day = it }) }
                     else -> SettingsScreen(onGuide = { guide = true })
