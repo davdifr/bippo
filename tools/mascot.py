@@ -85,7 +85,7 @@ ROOM_WALLS = dict(
     lit=(('f6e7c6', 'ecd8b0', 'd2ba90', 'd8c39f', 'c6ae87'), ('4a3b4a', '503f4a', '655052', '705a55', '624e4d')),
     night=(('262b52', '222648', '1b1e3c', '2b2c4c', '242542'), ('14172f', '111429', '0c0e20', '1a1b33', '151629')),
 )
-LAMP = ('.....m.....',) * 8 + ('....mmm....', '..mmmmmmm..', '.mmmmmmmmm.', '...EEEEE...')
+LAMP = ('.....m.....',) * 10 + ('....mmm....', '..mmmmmmm..', '.mmmmmmmmm.', '...EEEEE...')
 ROOM_LAMPS = range(17, 200, 29)
 # The digits are the colours of the evening sky: background, moon and stars.
 NIGHT_WINDOW = ('wwwwwwwwwwwwwww', 'w000000w000000w', 'w030000w002200w', 'w000000w022000w', 'w000030w022000w', 'w000000w002200w', 'w030000w000000w', 'wwwwwwwwwwwwwww')
@@ -102,6 +102,8 @@ ROOM_MOTIONS = dict(
 # At dusk the lamps already serve, but the room is not as dark.
 ROOM_MOTIONS |= {f'{switch}_dusk': [(frame.replace('lit', 'lit_dusk').replace('night', 'dusk'), ms) for frame, ms in ROOM_MOTIONS[switch]] for switch in ('on', 'off')}
 ROOM_DIM = 0.14
+# Below the floor, as many rows as the grass takes to thin out next door: one tile yes and one no, then a chip in between.
+ROOM_HEIGHT = 36 + 3
 # The bottle of the cooler: columns and rows, where it is in the room, how many levels it has. While the mascot drinks a few bubbles
 # go up, as (column, row), then it is gone and the level below shows.
 BOTTLE, COOLER_AT, BOTTLE_LEVELS = (6, 7), (3, 18), 12
@@ -506,13 +508,15 @@ def room(light, theme, led=True, neon=True, outside='evening'):
     ground, walls, sky = SKY_HEIGHT - 2, ROOM_WALLS[light][theme], SKY_TINTS['evening'][theme]
     pixels = {(x, y): walls[4 if y >= ground and (x // 4 + y - ground) % 2 else 3 if y >= ground else 2 if y == ground - 1 else 1 if y >= ground - 9 else 0]
               for x in range(PANORAMA) for y in range(SKY_HEIGHT)}
+    pixels |= {(x, SKY_HEIGHT + y): walls[4 if y == 1 else 3] for x in range(PANORAMA) for y in range(3) if (x % 8 < 4 if y < 2 else x % 8 in (5, 6))}
     if light == 'lit':
         # The cones never touch: where two met, the wall between them would look like a stain.
         for lamp in ROOM_LAMPS:
-            for y in range(len(LAMP), SKY_HEIGHT):
+            for y in range(len(LAMP), ROOM_HEIGHT):
                 half = min(4 + (y - len(LAMP)) * 2 // 3, 11)
                 for x in range(lamp - half, min(lamp + half + 1, PANORAMA)):
-                    pixels[x, y] = mix(pixels[x, y], ('fff0b8', 'ffb45e')[theme], (0.5, 0.16)[theme])
+                    if (x, y) in pixels:
+                        pixels[x, y] = mix(pixels[x, y], ('fff0b8', 'ffb45e')[theme], (0.5, 0.16)[theme])
     if light == 'night':
         for left, glow in ((23, 'ffb08a'), (37, '8fd0ff')):
             for x, y in pixels:
@@ -883,7 +887,7 @@ def resources(res):
         for name, frames in ROOM_FRAMES.items():
             for n, frame in enumerate(frames):
                 pixels = room(frame[0], i, *frame[1:])
-                png(res / folder / f'{name}_{n}.png', [rows(pixels, {t: t for t in pixels.values()}, width=PANORAMA, height=SKY_HEIGHT)])
+                png(res / folder / f'{name}_{n}.png', [rows(pixels, {t: t for t in pixels.values()}, width=PANORAMA, height=ROOM_HEIGHT)])
         for state in LEFT_BEHIND:
             for n, pixels in enumerate(left_frames[state]):
                 png(res / folder / f'mascot_left_{state}_{n}.png', [rows(pixels, colors_of(state)[i] | LEFT_TINTS[i])])

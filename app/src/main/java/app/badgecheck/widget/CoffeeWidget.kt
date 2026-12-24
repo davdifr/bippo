@@ -92,27 +92,40 @@ class CoffeeWidget : GlanceAppWidget() {
 /** Columns to the left of the mascot: just past the cooler. */
 private const val BESIDE_COOLER = 9
 
+/** Rows of the room in tools/mascot.py. The last ones are the edge of the floor, which thins out like the grass next door. */
+private const val ROOM_HEIGHT = 39
+private const val EDGE_ROWS = 3
+
+/** Rows that always show: the snacks, a bit of wall above and the edge below. */
+private const val ROOM_ROWS = 22
+
+/** Narrower than this, beside the button or alone, the large title would be cut short. */
+private val ROOMY_BESIDE = 320.dp
+private val ROOMY_ALONE = 180.dp
+
 @Composable
 internal fun CoffeeContent(state: Break, glasses: Int, goal: Int, next: NextGlass, sky: Sky, look: MascotLook, animated: Boolean) {
     val space = LocalSize.current
     val beside = space.width >= WidgetFormats.EXPANDED.width
     val padding = if (beside) 18.dp else 14.dp
     val below = (if (beside) maxOf(line(19) + line(13), 48.dp) else line(19) + line(13) + 8.dp + 48.dp) + 4.dp + padding
-    val pixel = minOf((space.height - below) / SCENE_ROWS, space.width / SCENE_COLUMNS, LARGEST_PIXEL)
+    val pixel = minOf((space.height - below) / ROOM_ROWS, space.width / SCENE_COLUMNS, LARGEST_PIXEL)
     val due = next == NextGlass.Now
+    val roomy = space.width >= if (beside) ROOMY_BESIDE else ROOMY_ALONE
+    val titleSize = if (roomy) 19 else 16
 
     // Same words as in the other widget: what comes next, and below how the day is going.
     @Composable
     fun Texts(modifier: GlanceModifier) = Column(modifier) {
         Row {
             when (next) {
-                NextGlass.Now -> Title("Ora di bere", WidgetColors.accent)
+                NextGlass.Now -> Title("Ora di bere", titleSize, WidgetColors.accent)
                 is NextGlass.At -> {
-                    Title("Acqua ")
-                    Title(next.moment.toLocalTime().text(), WidgetColors.accent)
+                    Title("Acqua ", titleSize)
+                    Title(next.moment.toLocalTime().text(), titleSize, WidgetColors.accent)
                 }
-                NextGlass.Tomorrow -> Title("Acqua domani")
-                NextGlass.Done -> Title("Fatto per oggi")
+                NextGlass.Tomorrow -> Title("Acqua domani", titleSize)
+                NextGlass.Done -> Title("Fatto per oggi", titleSize)
             }
         }
         Text("${glassCount(glasses, goal)} bicchieri", maxLines = 1, style = TextStyle(WidgetColors.secondary, 13.sp))
@@ -141,7 +154,7 @@ internal fun CoffeeContent(state: Break, glasses: Int, goal: Int, next: NextGlas
                 if (beside) {
                     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Texts(GlanceModifier.defaultWeight())
-                        Button(GlanceModifier.width(132.dp))
+                        Button(GlanceModifier.width(if (roomy) 132.dp else 100.dp))
                     }
                 } else {
                     Texts(GlanceModifier.fillMaxWidth())
@@ -154,10 +167,10 @@ internal fun CoffeeContent(state: Break, glasses: Int, goal: Int, next: NextGlas
 }
 
 @Composable
-private fun Title(text: String, color: ColorProvider = WidgetColors.text) =
-    Text(text, maxLines = 1, style = TextStyle(color, 19.sp, FontWeight.Bold))
+private fun Title(text: String, size: Int, color: ColorProvider = WidgetColors.text) =
+    Text(text, maxLines = 1, style = TextStyle(color, size.sp, FontWeight.Bold))
 
-/** The bottle of the cooler in tools/mascot.py: columns, rows, and where it is from the bottom left. */
+/** The bottle of the cooler in tools/mascot.py: columns, rows, and where it is from the left and from the edge of the floor. */
 private const val BOTTLE_WIDTH = 6
 private const val BOTTLE_HEIGHT = 7
 private const val BOTTLE_LEFT = 3
@@ -197,13 +210,13 @@ private fun Room(state: Break, glasses: Int, goal: Int, sky: Sky, look: MascotLo
 
     @Composable
     fun Place(left: Int, content: @Composable () -> Unit) = Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
-        Box(GlanceModifier.padding(start = pixel * left, bottom = pixel)) { content() }
+        Box(GlanceModifier.padding(start = pixel * left, bottom = pixel * (EDGE_ROWS + 1))) { content() }
     }
 
     @Composable
     fun Figure(art: Int, still: Int) = Place(BESIDE_COOLER) { MascotFigure(look, if (animated) art else still, animated, height) }
     Box(modifier, contentAlignment = Alignment.BottomStart) {
-        val size = GlanceModifier.size(pixel * PANORAMA, pixel * SKY_HEIGHT)
+        val size = GlanceModifier.size(pixel * PANORAMA, pixel * ROOM_HEIGHT)
         val dusk = sky == Sky.DUSK
         val background = when (sky) {
             Sky.DAY -> R.drawable.room
@@ -221,7 +234,7 @@ private fun Room(state: Break, glasses: Int, goal: Int, sky: Sky, look: MascotLo
             else -> R.layout.room_motion_night
         }
         if (lights != null) AndroidRemoteViews(RemoteViews(LocalContext.current.packageName, lights), size)
-        Box(GlanceModifier.padding(start = pixel * BOTTLE_LEFT, bottom = pixel * BOTTLE_BOTTOM)) {
+        Box(GlanceModifier.padding(start = pixel * BOTTLE_LEFT, bottom = pixel * (EDGE_ROWS + BOTTLE_BOTTOM))) {
             Cooler(state, glasses, goal, sky, animated, GlanceModifier.size(pixel * BOTTLE_WIDTH, pixel * BOTTLE_HEIGHT))
         }
         when (step) {
