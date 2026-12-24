@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -19,9 +20,13 @@ import app.badgecheck.domain.text
 import java.time.Duration
 import java.time.LocalDateTime
 
-/** The glasses of today. Past the goal they still count, but the row does not grow. */
+/**
+ * The glasses of today. Past the goal they still count, but the row does not grow. When it is time to drink the card says
+ * so in the colour of the titles, and its button is the filled one if it [mayCall]: no other button on the screen does.
+ */
 @Composable
-fun WaterSection(glasses: Int, goal: Int, next: NextGlass, now: LocalDateTime, onDrink: () -> Unit, onUndo: () -> Unit) = SectionCard {
+fun WaterSection(glasses: Int, goal: Int, next: NextGlass, now: LocalDateTime, mayCall: Boolean, onDrink: () -> Unit, onUndo: () -> Unit) = SectionCard {
+    val due = next == NextGlass.Now
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Acqua", Modifier.weight(1f).asHeading(), style = MaterialTheme.typography.titleMedium)
         Text("${glassCount(glasses, goal)} bicchieri", Modifier.announced(), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -36,10 +41,12 @@ fun WaterSection(glasses: Int, goal: Int, next: NextGlass, now: LocalDateTime, o
             NextGlass.Tomorrow -> "Per oggi basta così, si riprende domani."
             NextGlass.Done -> "Obiettivo di oggi raggiunto."
         },
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // Not in pink: on this screen that is the time to leave.
+        color = if (due) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+        style = if (due) MaterialTheme.typography.titleLarge else LocalTextStyle.current,
     )
     FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-        SecondaryButton("Ho bevuto", onClick = onDrink)
+        if (due && mayCall) PrimaryButton("Ho bevuto", onClick = onDrink) else SecondaryButton("Ho bevuto", onClick = onDrink)
         if (glasses > 0) TextButton(onUndo) { Text("Togli l’ultimo") }
     }
 }

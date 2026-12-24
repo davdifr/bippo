@@ -41,6 +41,7 @@ import app.badgecheck.domain.nextGlass
 import app.badgecheck.domain.Absence
 import app.badgecheck.domain.BadgeAction
 import app.badgecheck.domain.DayButton
+import app.badgecheck.domain.DayView
 import app.badgecheck.domain.Mood
 import app.badgecheck.domain.Workday
 import app.badgecheck.domain.alertOngoing
@@ -124,8 +125,10 @@ fun TodayScreen(mood: Mood?, time: LocalDateTime, nuggetInFlight: Boolean, onEdi
             val drunk = glasses
             prefs?.takeIf { it.water || !drunk.isNullOrEmpty() }?.let { settings ->
                 if (drunk != null) {
+                    // While the day loads nobody knows yet whether its button will be the filled one.
+                    val dayCalls = loadedToday?.let { dayView(it.workday, now).calls(mood?.leisure == true) } ?: true
                     WaterSection(
-                        drunk.size, settings.waterGoal, nextGlass(drunk, reminder, now, settings), now,
+                        drunk.size, settings.waterGoal, nextGlass(drunk, reminder, now, settings), now, mayCall = !dayCalls,
                         onDrink = { app.scope.launch { app.water.drink(fromApp = true) } },
                         onUndo = { app.scope.launch { app.water.undo() } },
                     )
@@ -168,6 +171,10 @@ private fun withAccent(text: String, time: String?): AnnotatedString = buildAnno
     if (start >= 0) addStyle(SpanStyle(MaterialTheme.colorScheme.accent), start, start + time!!.length)
 }
 
+/** Whether the first button of the day is the filled one. As in the widget: until it is time to leave, or on a day off, none should call for attention. */
+private fun DayView.calls(leisure: Boolean): Boolean =
+    !leisure && (alert || buttons.firstOrNull { it.action.snoozeMinutes == null }?.action.let { it != null && it != BadgeAction.CLOCK_OUT })
+
 @Composable
 private fun DayStatus(
     workday: Workday?,
@@ -199,9 +206,7 @@ private fun DayStatus(
     )
     mainButtons.forEachIndexed { index, button ->
         val width = Modifier.fillMaxWidth()
-        // As in the widget: until it is time to leave, or on a day off, no button should call for attention.
-        val inviting = !leisure && (dayView.alert || button.action != BadgeAction.CLOCK_OUT)
-        if (index == 0 && inviting) {
+        if (index == 0 && dayView.calls(leisure)) {
             PrimaryButton(button.label, width) { onButton(button.action) }
         } else {
             SecondaryButton(button.label, width) { onButton(button.action) }
