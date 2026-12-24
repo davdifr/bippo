@@ -36,6 +36,7 @@ import app.badgecheck.domain.HourBank
 import app.badgecheck.domain.MascotForm
 import app.badgecheck.domain.MascotLook
 import app.badgecheck.domain.Mood
+import app.badgecheck.domain.NextGlass
 import app.badgecheck.domain.Origin
 import app.badgecheck.domain.Side
 import app.badgecheck.domain.Summary
@@ -77,7 +78,7 @@ class GalleryActivity : ComponentActivity() {
         val coffee = intent.getBooleanExtra("coffee", false)
         lifecycleScope.launch {
             val samples = if (coffee) List(8) { n ->
-                CoffeeSample(pause, looks[(first + n * 7) % looks.size], animated).compose(this@GalleryActivity, size = format)
+                CoffeeSample(n, pause, looks[(first + n * 7) % looks.size], animated).compose(this@GalleryActivity, size = format)
             } else states().mapIndexed { n, (dayView, mood, isDark) ->
                 // Steps of 7 go through every coat and marking.
                 Sample(dayView, mood, isDark, looks[(first + n * 7) % looks.size], animated, pause).compose(this@GalleryActivity, size = format)
@@ -136,8 +137,12 @@ private class Sample(
     }
 }
 
-private class CoffeeSample(private val pause: Break, private val look: MascotLook, private val animated: Boolean) : GlanceAppWidget() {
+private class CoffeeSample(private val n: Int, private val pause: Break, private val look: MascotLook, private val animated: Boolean) : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
-    override suspend fun provideGlance(context: Context, id: GlanceId) = provideContent { CoffeeContent(pause, 3, 8, look, animated) }
+    override suspend fun provideGlance(context: Context, id: GlanceId) = provideContent {
+        // Every text the widget can show, one after the other.
+        val next = listOf(NextGlass.At(LocalDateTime.of(2026, 12, 22, 11, 10)), NextGlass.Now, NextGlass.Tomorrow, NextGlass.Done)
+        CoffeeContent(pause, if (n % 4 == 3) 8 else 3, 8, next[n % 4], look, animated)
+    }
 }

@@ -40,19 +40,46 @@ val AppSettings.waterInterval: Duration get() = Duration.between(waterStart, wat
 
 /**
  * When to ask next, null if it is turned off; in the past if it is due. It starts over from the last glass, or from the
- * last time it asked: whoever ignores it is not chased. [glasses] are those of today.
+ * last time it asked: whoever ignores it is not chased. Whoever is ahead waits longer: the glasses left are spread over
+ * the rest of the day. [glasses] are those of today.
  */
 fun nextDrink(glasses: List<Glass>, reminder: WaterReminder, now: LocalDateTime, prefs: AppSettings): LocalDateTime? {
     if (!prefs.water) return null
     val today = now.toLocalDate()
     val start = today.atTime(prefs.waterStart)
     val tomorrow = start.plusDays(1)
-    if (glasses.size >= prefs.waterGoal) return tomorrow
+    val end = today.atTime(prefs.waterEnd)
+    // In the evening it is over, even with a glass still due: it is too late to ask.
+    if (glasses.size >= prefs.waterGoal || now >= end) return tomorrow
     val last = (glasses.map { it.moment } + listOfNotNull(reminder.asked)).filter { it.toLocalDate() == today }.maxOrNull()
     // Drinking or being asked again makes an older snooze pointless.
     val snoozed = reminder.snoozedUntil?.takeIf { it.toLocalDate() == today && (last == null || it > last) && glasses.none { glass -> glass.moment > it.minusMinutes(WATER_LATER_MINUTES) } }
-    val next = maxOf(snoozed ?: last?.plus(prefs.waterInterval) ?: start, start)
-    return if (next < today.atTime(prefs.waterEnd)) next else tomorrow
+    val next = maxOf(snoozed ?: last?.plus(prefs.pause(last, prefs.waterGoal - glasses.size)) ?: start, start)
+    return if (next < end) next else tomorrow
+}
+
+/** From [last], with so many glasses [left]. Never shorter than usual: whoever is behind does not have to catch up. */
+private fun AppSettings.pause(last: LocalDateTime, left: Int): Duration =
+    maxOf(waterInterval, Duration.between(last, last.toLocalDate().atTime(waterEnd)).dividedBy(left + 1L))
+
+/** The next glass, as shown on screen. */
+sealed interface NextGlass {
+    data object Now : NextGlass
+    data class At(val moment: LocalDateTime) : NextGlass
+    /** The day is over, the goal is not reached. */
+    data object Tomorrow : NextGlass
+    data object Done : NextGlass
+}
+
+/** It is worth knowing with the reminder turned off too. [glasses] are those of today. */
+fun nextGlass(glasses: List<Glass>, reminder: WaterReminder, now: LocalDateTime, prefs: AppSettings): NextGlass {
+    if (glasses.size >= prefs.waterGoal) return NextGlass.Done
+    val next = nextDrink(glasses, reminder, now, prefs.copy(water = true))
+    return when {
+        next == null || next <= now || prefs.water && reminder.isWaiting(glasses, now) -> NextGlass.Now
+        next.toLocalDate() > now.toLocalDate() -> NextGlass.Tomorrow
+        else -> NextGlass.At(next)
+    }
 }
 
 /** Whether the mascot is still next to the cooler: it asked a moment ago, and nobody has answered. */

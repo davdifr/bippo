@@ -118,7 +118,10 @@ class WaterBreak(
         if (waiting) restore(prefs) else move(prefs, Trip::giveUp)
         schedule(
             when {
-                next == null -> null
+                // Turned off nobody asks, but the break room says when the next glass is: at that time it has to change.
+                next == null -> nextDrink(today, reminder, now, prefs.copy(water = true))?.let { due ->
+                    if (due > now) due else now.toLocalDate().atTime(prefs.waterEnd)
+                }?.takeIf { it > now && context.hasBreakRoom() }
                 next <= now -> now.plusMinutes(BUSY_MINUTES)
                 waiting -> minOf(next, reminder.asked!!.plusMinutes(WAIT_MINUTES))
                 else -> next

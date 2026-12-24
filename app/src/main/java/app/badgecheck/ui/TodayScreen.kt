@@ -36,6 +36,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.badgecheck.badgeApp
+import app.badgecheck.domain.WaterReminder
+import app.badgecheck.domain.nextGlass
 import app.badgecheck.domain.Absence
 import app.badgecheck.domain.BadgeAction
 import app.badgecheck.domain.DayButton
@@ -86,6 +88,7 @@ fun TodayScreen(mood: Mood?, time: LocalDateTime, onEditDay: (LocalDate) -> Unit
     val week by remember(today) { app.timeClock.week(today) }.collectAsStateWithLifecycle(null)
     val prefs by app.settings.flow.collectAsStateWithLifecycle(null)
     val glasses by remember(today) { app.water.observe(today) }.collectAsStateWithLifecycle(null)
+    val reminder by app.settings.waterReminder.collectAsStateWithLifecycle(WaterReminder())
     val firstDay by app.timeClock.firstDay.collectAsStateWithLifecycle(null)
     val absences by produceState<Map<LocalDate, Absence>?>(null, today, prefs, now) {
         prefs?.let { value = app.timeClock.absences(today.monday, today, it) }
@@ -122,7 +125,7 @@ fun TodayScreen(mood: Mood?, time: LocalDateTime, onEditDay: (LocalDate) -> Unit
             prefs?.takeIf { it.water || !drunk.isNullOrEmpty() }?.let { settings ->
                 if (drunk != null) {
                     WaterSection(
-                        drunk.size, settings.waterGoal,
+                        drunk.size, settings.waterGoal, nextGlass(drunk, reminder, now, settings), now,
                         onDrink = { app.scope.launch { app.water.drink(fromApp = true) } },
                         onUndo = { app.scope.launch { app.water.undo() } },
                     )

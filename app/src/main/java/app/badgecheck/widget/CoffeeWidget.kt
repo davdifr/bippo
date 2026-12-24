@@ -49,9 +49,13 @@ import app.badgecheck.badgeApp
 import app.badgecheck.domain.Break
 import app.badgecheck.domain.BreakStep
 import app.badgecheck.domain.MascotLook
+import app.badgecheck.domain.NextGlass
 import app.badgecheck.domain.glassCount
+import app.badgecheck.domain.nextGlass
+import app.badgecheck.domain.text
 import app.badgecheck.ui.MainActivity
 import app.badgecheck.ui.Screen
+import androidx.glance.unit.ColorProvider
 import kotlin.math.floor
 import kotlinx.coroutines.flow.first
 
@@ -66,14 +70,16 @@ class CoffeeWidget : GlanceAppWidget() {
         val timeClock = context.badgeApp.timeClock
         timeClock.refreshNow()
         val initialGlasses = water.observe(timeClock.now.value.toLocalDate()).first()
+        val initialReminder = settings.readWater()
         provideContent {
             val state by water.state.collectAsState()
             val now by timeClock.now.collectAsState()
             val today = now.toLocalDate()
             // Filtered, or just after midnight yesterday's would show for an instant.
-            val glasses = remember(today) { water.observe(today) }.collectAsState(initialGlasses).value.count { it.date == today }
+            val glasses = remember(today) { water.observe(today) }.collectAsState(initialGlasses).value.filter { it.date == today }
             val prefs by settings.flow.collectAsState(initialPrefs)
-            CoffeeContent(state, glasses, prefs.waterGoal, prefs.mascot ?: MascotLook.ORIGINAL, context.animationsEnabled)
+            val reminder by settings.waterReminder.collectAsState(initialReminder)
+            CoffeeContent(state, glasses.size, prefs.waterGoal, nextGlass(glasses, reminder, now, prefs), prefs.mascot ?: MascotLook.ORIGINAL, context.animationsEnabled)
         }
     }
 }
@@ -82,46 +88,41 @@ class CoffeeWidget : GlanceAppWidget() {
 private const val BESIDE_COOLER = 9
 
 @Composable
-internal fun CoffeeContent(state: Break, glasses: Int, goal: Int, look: MascotLook, animated: Boolean) {
+internal fun CoffeeContent(state: Break, glasses: Int, goal: Int, next: NextGlass, look: MascotLook, animated: Boolean) {
     val space = LocalSize.current
     val beside = space.width >= WidgetFormats.EXPANDED.width
     val padding = if (beside) 18.dp else 14.dp
-    val below = (if (beside) maxOf(line(19) + line(13), 48.dp) else line(19) + 8.dp + 48.dp) + 4.dp + padding
+    val below = (if (beside) maxOf(line(19) + line(13), 48.dp) else line(19) + line(13) + 8.dp + 48.dp) + 4.dp + padding
     val pixel = minOf((space.height - below) / SCENE_ROWS, space.width / SCENE_COLUMNS, LARGEST_PIXEL)
-    val step = state.step
-    val count = glassCount(glasses, goal)
-    val title = when (step) {
-        BreakStep.OFFICE -> if (beside) "Area caffè" else "Acqua $count"
-        BreakStep.LEAVING, BreakStep.ARRIVING -> "Bippo arriva"
-        BreakStep.WAITING -> "Ora di bere"
-        BreakStep.DRINKING -> "Glu glu glu"
-        BreakStep.CHEERING -> "Ben fatto!"
-        BreakStep.GOING_BACK, BreakStep.COMING_BACK -> "A dopo!"
-    }
-    val button = when (step) {
-        BreakStep.OFFICE -> "Ho bevuto"
-        BreakStep.WAITING -> "Bevuto"
-        // A number alone would mean nothing on a button.
-        else -> if (glasses > goal) "$count bicchieri" else count
-    }
+    val due = next == NextGlass.Now
 
+    // Same words as in the other widget: what comes next, and below how the day is going.
     @Composable
     fun Texts(modifier: GlanceModifier) = Column(modifier) {
-        Text(title, maxLines = 1, style = TextStyle(if (step == BreakStep.WAITING) WidgetColors.accent else WidgetColors.text, 19.sp, FontWeight.Bold))
-        if (beside) Text("$count bicchieri", maxLines = 1, style = TextStyle(WidgetColors.secondary, 13.sp))
+        Row {
+            when (next) {
+                NextGlass.Now -> Title("Ora di bere", WidgetColors.accent)
+                is NextGlass.At -> {
+                    Title("Acqua ")
+                    Title(next.moment.toLocalTime().text(), WidgetColors.accent)
+                }
+                NextGlass.Tomorrow -> Title("Acqua domani")
+                NextGlass.Done -> Title("Fatto per oggi")
+            }
+        }
+        Text("${glassCount(glasses, goal)} bicchieri", maxLines = 1, style = TextStyle(WidgetColors.secondary, 13.sp))
     }
 
     // Always there, or the scene would change size at every step.
     @Composable
     fun Button(modifier: GlanceModifier) {
-        val inviting = step == BreakStep.WAITING
-        val place = modifier.height(48.dp).cornerRadius(24.dp).background(if (inviting) WidgetColors.text else WidgetColors.button)
-        Box(if (step.isStill) place.clickable(actionRunCallback<BreakAction>()) else place, contentAlignment = Alignment.Center) {
-            Text(button, maxLines = 1, style = TextStyle(if (inviting) WidgetColors.backdrop else WidgetColors.text, 14.sp, FontWeight.Medium))
+        val place = modifier.height(48.dp).cornerRadius(24.dp).background(if (due) WidgetColors.text else WidgetColors.button)
+        Box(if (state.step.isStill) place.clickable(actionRunCallback<BreakAction>()) else place, contentAlignment = Alignment.Center) {
+            Text("Ho bevuto", maxLines = 1, style = TextStyle(if (due) WidgetColors.backdrop else WidgetColors.text, 14.sp, FontWeight.Medium))
         }
     }
 
-    Fresh(listOf(state, glasses, goal, look, animated, space, fontScale)) {
+    Fresh(listOf(state, glasses, goal, next, look, animated, space, fontScale)) {
         Column(
             GlanceModifier.fillMaxSize().appWidgetBackground().cornerRadius(android.R.dimen.system_app_widget_background_radius).background(WidgetColors.backdrop)
                 .clickable(actionStartActivity<MainActivity>(actionParametersOf(SCREEN to Screen.TODAY.name))),
@@ -146,6 +147,10 @@ internal fun CoffeeContent(state: Break, glasses: Int, goal: Int, look: MascotLo
         }
     }
 }
+
+@Composable
+private fun Title(text: String, color: ColorProvider = WidgetColors.text) =
+    Text(text, maxLines = 1, style = TextStyle(color, 19.sp, FontWeight.Bold))
 
 /** Left to right: cooler, coffee, snacks, drinks. The mascot stops next to the cooler; without animations it is simply there. */
 @Composable

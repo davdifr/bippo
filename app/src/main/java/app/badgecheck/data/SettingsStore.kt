@@ -114,9 +114,11 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { it.put(ARRIVAL, arrival?.toString()) }
     }
 
-    suspend fun readWater(): WaterReminder = context.dataStore.data.first().let {
+    val waterReminder: Flow<WaterReminder> = context.dataStore.data.map {
         WaterReminder(it[WATER_ASKED]?.let(LocalDateTime::parse), it[WATER_SNOOZED]?.let(LocalDateTime::parse))
     }
+
+    suspend fun readWater(): WaterReminder = waterReminder.first()
 
     suspend fun saveWater(reminder: WaterReminder) {
         context.dataStore.edit {

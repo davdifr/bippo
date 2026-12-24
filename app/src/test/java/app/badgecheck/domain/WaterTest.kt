@@ -35,10 +35,37 @@ class WaterTest {
     }
 
     @Test
+    fun `a glass still due is not asked for in the evening`() {
+        assertEquals(at("12:40"), nextDrink(glasses("11:00"), none, at("18:59"), prefs))
+        assertEquals(at("09:00", 25), nextDrink(glasses("11:00"), none, at("19:00"), prefs))
+        assertEquals(NextGlass.Tomorrow, nextGlass(glasses("11:00"), none, at("23:59"), AppSettings()))
+    }
+
+    @Test
     fun `whoever ignores it is asked again only after a whole interval`() {
         assertEquals(at("10:40"), nextDrink(emptyList(), WaterReminder(asked = at("09:00")), at("09:25"), prefs))
         // Yesterday's does not count.
         assertEquals(at("09:00"), nextDrink(emptyList(), WaterReminder(asked = at("18:50", 23)), at("08:00"), prefs))
+    }
+
+    @Test
+    fun `whoever is ahead waits longer, whoever is behind does not catch up`() {
+        // Three left between 9:20 and 19:00, evenly.
+        assertEquals(at("11:45"), nextDrink(glasses("09:00", "09:10", "09:20"), none, at("09:21"), prefs))
+        assertEquals(at("16:40"), nextDrink(glasses("15:00"), none, at("15:01"), prefs))
+    }
+
+    @Test
+    fun `says when the next glass is`() {
+        val off = AppSettings()
+        assertEquals(NextGlass.At(at("11:10")), nextGlass(glasses("09:30"), none, at("09:31"), off))
+        assertEquals(NextGlass.Now, nextGlass(glasses("09:30"), none, at("11:10"), off))
+        assertEquals(NextGlass.Tomorrow, nextGlass(glasses("17:30"), none, at("17:31"), prefs))
+        assertEquals(NextGlass.Done, nextGlass(glasses("09:00", "09:10", "09:20", "09:30", "09:40", "09:50"), none, at("10:00"), prefs))
+        // While the mascot waits it is time to drink; once it gives up, the next one.
+        val asked = WaterReminder(asked = at("09:00"))
+        assertEquals(NextGlass.Now, nextGlass(emptyList(), asked, at("09:10"), prefs))
+        assertEquals(NextGlass.At(at("10:40")), nextGlass(emptyList(), asked, at("09:25"), prefs))
     }
 
     @Test

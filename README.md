@@ -42,7 +42,8 @@ non c'è niente da fare lascia il posto alla mascotte. Nasce 4×1 o 2×2 e si ri
 
 Un secondo widget, **Area caffè**, sta accanto al primo. Quando è ora di bere la mascotte lascia a terra quello che ha in mano,
 dal computer alla palla, passa da un widget all'altro e aspetta vicino al boccione: segni il bicchiere e torna a quello che stava
-facendo. Intanto a terra qualcosa si muove: la tazza fuma, sul libro si posa una farfalla. Se la ignori se ne va da sola dopo 20 minuti.
+facendo. Il widget dice sempre a che ora tocca al prossimo bicchiere: se ne bevi due di fila, quelli che restano si distribuiscono sul
+resto della giornata. Intanto a terra qualcosa si muove: la tazza fuma, sul libro si posa una farfalla. Se la ignori se ne va da sola dopo 20 minuti.
 
 Il promemoria è silenzioso e spento finché non lo attivi dalle impostazioni, dove scegli bicchieri, orari e da che lato sta l'area
 caffè. Senza il secondo widget restano la notifica e il conteggio in Oggi.
