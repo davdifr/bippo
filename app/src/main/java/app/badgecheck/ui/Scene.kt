@@ -64,7 +64,8 @@ import app.badgecheck.domain.MascotForm
 import app.badgecheck.domain.MascotLook
 import app.badgecheck.domain.Mood
 import app.badgecheck.domain.displayed
-import app.badgecheck.domain.isDark
+import app.badgecheck.domain.Sky
+import app.badgecheck.domain.sky
 import app.badgecheck.widget.MASCOT_HEIGHT
 import app.badgecheck.widget.MASCOT_WIDTH
 import app.badgecheck.widget.pick
@@ -114,12 +115,13 @@ fun currentTime(): LocalDateTime {
  * With a [nugget] found today, it shows above its head while it celebrates. */
 @Composable
 fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boolean, short: Boolean, column: Dp, decorations: Set<Decoration>, nugget: Boolean) {
-    val night = isDark(time)
+    val sky = sky(time)
+    val night = sky == Sky.NIGHT
     val darkTheme = isSystemInDarkTheme()
     val window = LocalActivity.current?.window
     val view = LocalView.current
     SideEffect {
-        window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = !night && !darkTheme }
+        window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = !sky.isDark && !darkTheme }
     }
     val density = LocalDensity.current
     val space = LocalWindowInfo.current.containerDpSize
@@ -127,15 +129,27 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
     val pixel = with(density) { (if (large) LARGE_PIXEL else PIXEL).toPx().roundToInt() }
     val rows = if (withMascot) TALL_SKY + GROUND_ROWS else if (short) 0 else SHORT_SKY
     val topInset = WindowInsets.statusBars.getTop(density)
-    val background = colorResource(if (night) R.color.sky_evening_background else R.color.sky_day_background)
-    val ground = colorResource(if (night) R.color.sky_evening_ground else R.color.sky_day_ground)
-    val stars = colorResource(R.color.sky_stars)
-    val celestialBody = ImageBitmap.imageResource(if (night) R.drawable.sky_piece_moon else R.drawable.sky_piece_sun)
+    val background = colorResource(sky.pick(R.color.sky_day_background, R.color.sky_sunset_background, R.color.sky_dusk_background, R.color.sky_evening_background))
+    val ground = colorResource(sky.pick(R.color.sky_day_ground, R.color.sky_sunset_ground, R.color.sky_dusk_ground, R.color.sky_evening_ground))
+    // On the short sky of the other screens there is no horizon, and the background is enough.
+    val bands = if (withMascot) sky.bands.map { (color, rows) -> colorResource(color) to rows } else emptyList()
+    val stars = colorResource(if (sky == Sky.DUSK) R.color.sky_dusk_stars else R.color.sky_stars)
+    // At dusk the sun is gone and the moon is not there yet.
+    val celestialBody = when (sky) {
+        Sky.DAY -> R.drawable.sky_piece_sun
+        Sky.SUNSET -> R.drawable.sky_piece_setting_sun
+        Sky.DUSK -> null
+        Sky.NIGHT -> R.drawable.sky_piece_moon
+    }?.let { ImageBitmap.imageResource(it) }
     val shootingStar = ImageBitmap.imageResource(R.drawable.sky_piece_shooting_star)
     val motion = skyMotion(night)
-    val frames = decorationFrames(decorations, night)
+    val frames = decorationFrames(decorations, sky.isDark)
     val fallStep = confettiFall(mood == Mood.PARTY)
-    val clouds = listOf(ImageBitmap.imageResource(R.drawable.sky_piece_cloud), ImageBitmap.imageResource(R.drawable.sky_piece_big_cloud))
+    val clouds = when (sky) {
+        Sky.SUNSET -> listOf(R.drawable.sky_piece_cloud_sunset, R.drawable.sky_piece_big_cloud_sunset)
+        Sky.DUSK -> listOf(R.drawable.sky_piece_cloud_dusk, R.drawable.sky_piece_big_cloud_dusk)
+        else -> listOf(R.drawable.sky_piece_cloud, R.drawable.sky_piece_big_cloud)
+    }.map { ImageBitmap.imageResource(it) }
     BoxWithConstraints(Modifier.fillMaxWidth().height(with(density) { (topInset + (rows + FADE_ROWS) * pixel).toDp() })) {
         val columns = ceil(constraints.maxWidth / pixel.toFloat()).toInt()
         val usedColumns = with(density) { minOf(columns, column.roundToPx() / pixel) }
@@ -146,14 +160,17 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
                 val grid = PixelGrid(this, pixel, topInset)
                 val groundRow = if (withMascot) TALL_SKY else rows
                 drawRect(background, size = Size(size.width, (topInset + groundRow * pixel).toFloat()))
+                grid.bands(bands, columns, groundRow)
                 if (withMascot) drawRect(ground, Offset(0f, (topInset + groundRow * pixel).toFloat()), Size(size.width, (GROUND_ROWS * pixel).toFloat()))
                 grid.fade(if (withMascot) ground else background, rows, columns)
                 val obstacles = buildList {
                     if (withMascot) {
                         add(IntRect(mascot, IntSize(MASCOT_WIDTH, MASCOT_HEIGHT)))
-                        val position = IntOffset(left + 4, if (night) 2 else 3)
-                        add(IntRect(position, IntSize(celestialBody.width, celestialBody.height)))
-                        grid.draw(celestialBody, position)
+                        if (celestialBody != null) {
+                            val position = IntOffset(left + 4, if (night) 2 else if (sky == Sky.SUNSET) groundRow - celestialBody.height else 3)
+                            add(IntRect(position, IntSize(celestialBody.width, celestialBody.height)))
+                            grid.draw(celestialBody, position)
+                        }
                         decorations.forEach { add(IntRect(it.position(mascot), IntSize(it.art.width, it.art.height))) }
                     }
                 }
@@ -164,6 +181,8 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
                         if (position.y < groundRow - 2) grid.draw(shootingStar, position)
                     }
                 } else {
+                    // The first ones to come out, high up.
+                    if (sky == Sky.DUSK) grid.stars(stars, columns, groundRow, obstacles, dimmedGroup = -1, few = true)
                     // The sky repeats every two clouds: that is where it can start over unnoticed.
                     val steps = motion.step % (2 * CLOUD_SPACING)
                     for (n in -2 - (left + 2 * CLOUD_SPACING) / CLOUD_SPACING..columns / CLOUD_SPACING + 1) {
@@ -174,7 +193,7 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
                     }
                 }
                 if (withMascot) {
-                    decorations.forEach { grid.draw(it.frames[frames[it] ?: 0].art, it.position(mascot), lit = night) }
+                    decorations.forEach { grid.draw(it.frames[frames[it] ?: 0].art, it.position(mascot), lit = sky.isDark) }
                     if (nugget && mood == Mood.PARTY) grid.draw(NUGGET, IntOffset(mascot.x + (MASCOT_WIDTH - NUGGET.width) / 2, mascot.y - NUGGET.height))
                 }
                 if (withMascot && fallStep >= 0) grid.confetti(fallStep, columns, groundRow)
@@ -192,6 +211,24 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
         }
     }
 }
+
+private const val BAND_LAP = 31
+private const val BAND_STEP = 11
+
+private fun Sky.pick(day: Int, sunset: Int, dusk: Int, night: Int) = when (this) {
+    Sky.DAY -> day
+    Sky.SUNSET -> sunset
+    Sky.DUSK -> dusk
+    Sky.NIGHT -> night
+}
+
+/** Colours and rows, from the ground up; above them goes the background. */
+private val Sky.bands: List<Pair<Int, Int>>
+    get() = when (this) {
+        Sky.SUNSET -> listOf(R.color.sky_sunset_band_0 to 4, R.color.sky_sunset_band_1 to 5, R.color.sky_sunset_band_2 to 6)
+        Sky.DUSK -> listOf(R.color.sky_dusk_band_0 to 3, R.color.sky_dusk_band_1 to 4, R.color.sky_dusk_band_2 to 6)
+        else -> emptyList()
+    }
 
 /** [step] moves the clouds, [dimmedGroup] is the group of dimmed stars, [shootingStarStep] the position of the shooting star; -1 means none. */
 private class SkyMotion {
@@ -236,16 +273,16 @@ private fun skyMotion(night: Boolean): SkyMotion {
 
 /** The frame each decoration is on, none when still. Like the sky, they move only while visible and if animations are on. */
 @Composable
-private fun decorationFrames(decorations: Set<Decoration>, night: Boolean): Map<Decoration, Int> {
+private fun decorationFrames(decorations: Set<Decoration>, dark: Boolean): Map<Decoration, Int> {
     val current = remember { mutableStateMapOf<Decoration, Int>() }
     val viewContext = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(decorations, night, lifecycle) {
+    LaunchedEffect(decorations, dark, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             current.clear()
             if (!viewContext.animationsEnabled) return@repeatOnLifecycle
             // The lamp only flickers when it is lit.
-            decorations.filter { it != Decoration.LAMP || night }.forEach { decoration ->
+            decorations.filter { it != Decoration.LAMP || dark }.forEach { decoration ->
                 launch {
                     while (true) {
                         decoration.frames.forEachIndexed { index, frame ->
@@ -301,6 +338,19 @@ private class PixelGrid(private val canvas: DrawScope, private val pixel: Int, p
         }
     }
 
+    /** From the ground up, as in tools/mascot.py: here and there one is a row taller, like a low cloud. */
+    fun bands(bands: List<Pair<Color, Int>>, columns: Int, groundRow: Int) {
+        var start = 0
+        bands.forEachIndexed { n, (color, tall) ->
+            for (up in start..start + tall) for (x in 0 until columns) {
+                val step = Math.floorMod(columns - 1 - x + n * 13, BAND_LAP) < BAND_STEP
+                val lower = n > 0 && up == start && Math.floorMod(columns - 1 - x + (n - 1) * 13, BAND_LAP) < BAND_STEP
+                if (!lower && (up < start + tall || step)) plot(color, x, groundRow - 1 - up)
+            }
+            start += tall
+        }
+    }
+
     /** The same dithering that separates the sky from the text in the widget. */
     fun fade(color: Color, row: Int, columns: Int) {
         for (x in 0 until columns) {
@@ -311,11 +361,12 @@ private class PixelGrid(private val canvas: DrawScope, private val pixel: Int, p
     }
 
     /** One per cell, scattered but always the same, never touching moon and mascot nor under the system clock. */
-    fun stars(color: Color, columns: Int, groundRow: Int, obstacles: List<IntRect>, dimmedGroup: Int) {
+    fun stars(color: Color, columns: Int, groundRow: Int, obstacles: List<IntRect>, dimmedGroup: Int, few: Boolean = false) {
         for (a in 0..columns / 9) {
             for (b in 0..groundRow / 6) {
                 val pseudoRandom = Math.floorMod((a * a + 3) * (b * 29 + 17) + a * 23, 54)
                 val (x, y) = a * 9 + pseudoRandom % 9 to b * 6 + pseudoRandom / 9
+                if (few && (pseudoRandom % 3 != 0 || y >= groundRow - 9)) continue
                 if (Math.floorMod(a * 5 + b * 3, STAR_GROUPS) != dimmedGroup && y < groundRow - 1 && obstacles.none { it.inflate(1).contains(IntOffset(x, y)) }) plot(color, x, y)
             }
         }

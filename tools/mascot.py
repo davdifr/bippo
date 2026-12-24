@@ -81,6 +81,7 @@ ROOM_TINTS = dict(b='7cc4ee', c='bfe6fa', B='3f7cf0', D='2f5fc0', e='f3efff', E=
 # after sunset from the lamps, if someone is there. With the dark theme the things are a little dimmer.
 ROOM_WALLS = dict(
     day=(('e2f0ea', 'cfe4dc', 'b3cfc5', 'd8cdbf', 'c9bcab'), ('252a48', '2b3153', '3a4168', '4a4560', '403b55')),
+    sunset=(('fbdcc0', 'f3c8a6', 'd9a888', 'dcb594', 'cda282'), ('4a3044', '543548', '663f4e', '6a4850', '5c3e4a')),
     lit=(('f6e7c6', 'ecd8b0', 'd2ba90', 'd8c39f', 'c6ae87'), ('4a3b4a', '503f4a', '655052', '705a55', '624e4d')),
     night=(('262b52', '222648', '1b1e3c', '2b2c4c', '242542'), ('14172f', '111429', '0c0e20', '1a1b33', '151629')),
 )
@@ -90,13 +91,16 @@ ROOM_LAMPS = range(17, 200, 29)
 NIGHT_WINDOW = ('wwwwwwwwwwwwwww', 'w000000w000000w', 'w030000w002200w', 'w000000w022000w', 'w000030w022000w', 'w000000w002200w', 'w030000w000000w', 'wwwwwwwwwwwwwww')
 # Frames as (light, led, neon), and how the room goes from one to the next, in milliseconds. Dark: the led of the coffee blinks
 # and now and then a neon fails. The last frame of the switches stays on.
-ROOM_FRAMES = dict(room=[('day', True, True)], room_lit=[('lit', True, True)],
+ROOM_FRAMES = dict(room=[('day', True, True)], room_sunset=[('sunset', True, True)], room_dusk=[('dusk', True, True)],
+                   room_lit=[('lit', True, True)], room_lit_dusk=[('lit', True, True, 'dusk')],
                    room_night=[('night', True, True), ('night', False, True), ('night', True, False)])
 ROOM_MOTIONS = dict(
     night=[('room_night_0', 2600), ('room_night_1', 500)] * 3 + [('room_night_0', 900), ('room_night_2', 90), ('room_night_0', 120), ('room_night_2', 60)],
     on=[('room_night_0', 450), ('room_lit_0', 80), ('room_night_0', 150), ('room_lit_0', 60), ('room_night_0', 90), ('room_lit_0', 1000)],
     off=[('room_lit_0', 500), ('room_night_0', 1000)],
 )
+# At dusk the lamps already serve, but the room is not as dark.
+ROOM_MOTIONS |= {f'{switch}_dusk': [(frame.replace('lit', 'lit_dusk').replace('night', 'dusk'), ms) for frame, ms in ROOM_MOTIONS[switch]] for switch in ('on', 'off')}
 ROOM_DIM = 0.14
 # The bottle of the cooler: columns and rows, where it is in the room, how many levels it has. While the mascot drinks a few bubbles
 # go up, as (column, row), then it is gone and the level below shows.
@@ -126,9 +130,11 @@ TIPS = dict(taupe='806a55')
 INK = 'b9b2e6'
 
 # The sky of the 4×1: three widths, depending on how many buttons there are. It is taller than the widget, which shows its lower part.
-SKIES = dict(day='ball coffee lunch book game drawing headphones greeting work', evening='party coffee lunch book game drawing headphones greeting work', night='sleep')
+SKIES = dict(day='ball coffee lunch book game drawing headphones greeting work', sunset='ball coffee lunch book game drawing headphones greeting work',
+             dusk='party coffee lunch book game drawing headphones greeting work', evening='party coffee lunch book game drawing headphones greeting work', night='sleep')
 WIDTHS = (26, 33, 48)
 SKY_HEIGHT, VISIBLE = 36, 18
+SETTING_ROWS = 5  # of the sun, above the grass
 FADE = 3  # columns on the left where the sky fades: nothing moves there
 # The sky of the 2×2 and 4×2: columns, free ones to the right of the mascot, columns between clouds and rows they take.
 PANORAMA, PANORAMA_RIGHT, CLOUD_SPACING, CLOUDS_HEIGHT = 200, 3, 25, 7
@@ -139,11 +145,17 @@ CONFETTI, CONFETTI_STEP, CONFETTI_REST = 160, 80, 1200
 CONFETTI_TINTS = ('ffc845', 'f0563a', '3f7cf0', '3f9f4f')
 # Where the mascot stands: free columns on the right, rows of ground under its feet.
 RIGHT, BELOW = 2, 1
-# Background, ground, sun or moon, cloud or stars: light and dark theme.
+# Background, ground, sun or moon, cloud, stars, and the bands of the sky from the ground up: light and dark theme.
+# At sunset the sun is halfway down, at dusk it is gone. At dawn they come in the opposite order.
 SKY_TINTS = dict(
     day=(('d3eafb', 'b5dc9f', 'ffc845', 'ffffff'), ('203a63', '35604a', 'ffc845', '6f88b5')),
+    sunset=(('e59bb0', 'a9b567', 'ff7f4a', 'ffe6d2', 'ffffff', 'ffd98f', 'ffc08a', 'f9a893'), ('46305f', '4d5b3c', 'ffa04d', 'a86a78', 'ffffff', 'c8693f', 'a04a4c', '6f3a5c')),
+    dusk=(('575091', '4c5272', 'ffffff', 'a877a6', 'ffe9d6', 'f0957a', 'c97791', '8f619b'), ('22234d', '2a2f52', 'ffffff', '57427a', 'e8d6e6', '8a4552', '5f3a66', '3a3163')),
     evening=(('262a55', '3a3e70', 'ffe08a', 'cfd3f5'), ('1a1d42', '2b2f5c', 'ffe08a', 'b9bde6')),
 )
+# How many rows each band takes; the background goes on above. Here and there a band is one row taller, like a low cloud: every how
+# many columns, and for how many.
+SKY_BANDS, BAND_LAP, BAND_STEP = dict(sunset=(4, 5, 6), dusk=(3, 4, 6)), 31, 11
 SKY_TINTS['night'] = SKY_TINTS['evening']
 
 
@@ -335,10 +347,20 @@ def cutout(name, x0, y0, x1, y1, background):
     return {(x - x0, y - y0) for y in range(y0, y1) for x in range(x0, x1) if rows[y][x][:3] != background}
 
 
+def band(name, x, up):
+    """The tint of the sky [up] rows above the ground. The columns count from the right, as in the app."""
+    start = 0
+    for n, tall in enumerate(SKY_BANDS.get(name, ())):
+        start += tall
+        if up < start + ((x + n * 13) % BAND_LAP < BAND_STEP):
+            return 5 + n
+    return 0
+
+
 def sky(name, width, all_poses):
     """The pixels of the sky: 0 background, 1 ground, 2 sun or moon, 3 cloud or stars. On the left it dithers towards the text."""
     up, free = SKY_HEIGHT - VISIBLE, width - WIDTH - RIGHT + 1
-    pixels = {(x, y): 1 if y >= SKY_HEIGHT - 2 else 0 for x in range(width) for y in range(SKY_HEIGHT)
+    pixels = {(x, y): 1 if y >= SKY_HEIGHT - 2 else band(name, width - 1 - x, SKY_HEIGHT - 3 - y) for x in range(width) for y in range(SKY_HEIGHT)
              if x >= FADE or (x == 0 and y % 4 == 3) or (x == 1 and y % 2 == 0) or (x == 2 and y % 4 != 1)}
 
     def put(shape, x, y, tint):
@@ -348,6 +370,11 @@ def sky(name, width, all_poses):
     if name == 'day':
         put(cutout('sun', 4, 2, 12, 10, '7d95b1'), 5 if wide else 2, -2 if narrow else 2, 2)
         return pixels
+    if name == 'sunset':
+        # In the narrow one it would peek out from behind the mascot.
+        if not narrow:
+            put(setting_sun(), 5 if wide else 2, VISIBLE - 2 - SETTING_ROWS, 2)
+        return pixels
     moon = {(x, y) for x, y in cutout('moon', 18, 3, 29, 15, '1d243b') if x < 8 or y > 6}
     if narrow:
         # Here the big moon would end up behind the mascot: its own fits, the one from the formats without a sky.
@@ -355,16 +382,28 @@ def sky(name, width, all_poses):
         moon = {(x - min(x for x, _ in moon), y - min(y for _, y in moon)) for x, y in moon}
     elif not wide:
         moon = {(x, y) for x, y in moon if x < 10}
-    put(moon, 8 if wide else 3 if narrow else 1, 2 if wide else 1 if narrow else 0, 2)
+    if name != 'dusk':
+        put(moon, 8 if wide else 3 if narrow else 1, 2 if wide else 1 if narrow else 0, 2)
     # A star touching the mascot, in any pose, would look like a smudge.
     mascot = {(x + width - WIDTH - RIGHT, y + VISIBLE - BELOW - HEIGHT) for state in SKIES[name].split() for p in all_poses[state] for x, y in p}
     stars = [(width - 9, 1), (width - 4, 5), (width - 15, 4), (width - 13, -4), (width - 5, -7), (width - 19, -9)]
     if wide:
         stars += [(4, 5), (5, 12), (free - 5, 9), (free - 3, 3), (free - 8, 13), (6, -5), (19, -3)]
+    if name == 'dusk':
+        stars = [(width - 9, 1), (width - 13, -4), (width - 5, -7)] + ([(free - 3, 3), (6, -5)] if wide else [])
     for x, y in stars:
         if all((x + i, y + j) not in mascot and pixels.get((x + i, up + y + j)) != 2 for i in (-1, 0, 1) for j in (-1, 0, 1)):
-            pixels[x, up + y] = 3
+            pixels[x, up + y] = 4 if name == 'dusk' else 3
     return pixels
+
+
+def setting_sun():
+    return {(x, y) for x, y in cutout('sun', 4, 2, 12, 10, '7d95b1') if y < SETTING_ROWS}
+
+
+def suffix(name):
+    """Of the pieces that change colour with the sky."""
+    return f'_{name}' if name in SKY_BANDS else ''
 
 
 def movement(name, width, pixels):
@@ -372,11 +411,11 @@ def movement(name, width, pixels):
 
     It starts over every time the Home screen comes back on: the first movement has to come soon."""
     up, wide = SKY_HEIGHT - VISIBLE, width == WIDTHS[-1]
-    if name == 'day':
+    if name != 'evening' and name != 'night':
         # Above the mascot's head: level with its face it would look like a smudge.
         origin, y = (16, -4) if wide else (12, -5) if width == 33 else (5, -7)
         lap = [*range(origin, width), *range(FADE - 12, origin)]
-        return [('@drawable/sky_piece_cloud', x, up + y, 13, 5, CLOUD_STEP) for x in lap]
+        return [(f'@drawable/sky_piece_cloud{suffix(name)}', x, up + y, 13, 5, CLOUD_STEP) for x in lap]
     return twinkling(sorted(p for p, c in pixels.items() if c == 3 and p[1] >= up - 7 and p[0] >= FADE), width - 20, up - 8)
 
 
@@ -396,6 +435,7 @@ def panorama(all_poses):
     sun, moon and clouds are loose pieces, placed by the widget itself."""
     ground, mascot_x = SKY_HEIGHT - 2, PANORAMA - WIDTH - PANORAMA_RIGHT
     day = {(x, y): 1 if y >= ground else 0 for x in range(PANORAMA) for y in range(SKY_HEIGHT)}
+    skies = {name: {(x, y): c or band(name, PANORAMA - 1 - x, ground - 1 - y) for (x, y), c in day.items()} for name in SKY_BANDS}
     evening = dict(day)
     mascot = {(x + mascot_x, y + ground + BELOW - HEIGHT) for state in f"{SKIES['evening']} {SKIES['night']}".split() for p in all_poses[state] for x, y in p}
     # The app's stars: one per cell, scattered but always the same.
@@ -405,7 +445,10 @@ def panorama(all_poses):
             x, y = PANORAMA - 1 - a * 9 - scattered % 9, b * 6 + scattered // 9
             if y < ground - 1 and all((x + i, y + j) not in mascot for i in (-1, 0, 1) for j in (-1, 0, 1)):
                 evening[x, y] = 3
-    return dict(day=day, evening=evening)
+                # The first ones to come out, high up.
+                if scattered % 4 == 0 and y < ground - 11:
+                    skies['dusk'][x, y] = 4
+    return dict(day=day, evening=evening) | skies
 
 
 def clouds(pieces):
@@ -419,8 +462,8 @@ def clouds(pieces):
 
 def panorama_movement(name, pixels):
     ground = SKY_HEIGHT - 2
-    if name == 'day':
-        return [('@drawable/sky_piece_clouds', n - 2 * CLOUD_SPACING, ground - 20, PANORAMA + 2 * CLOUD_SPACING, CLOUDS_HEIGHT, CLOUD_STEP)
+    if name != 'evening':
+        return [(f'@drawable/sky_piece_clouds{suffix(name)}', n - 2 * CLOUD_SPACING, ground - 20, PANORAMA + 2 * CLOUD_SPACING, CLOUDS_HEIGHT, CLOUD_STEP)
                 for n in range(2 * CLOUD_SPACING)]
     # Only the stars that even the smallest format shows.
     return twinkling(sorted(p for p, c in pixels.items() if c == 3 and p[0] >= PANORAMA - 34 and p[1] >= ground - 16), PANORAMA - 24, ground - 15)
@@ -444,9 +487,22 @@ def confetti():
     return frames
 
 
-def room(light, theme, led=True, neon=True):
+def dusk(night, day):
+    """Halfway between the two, with the purple of the sky."""
+    return {p: mix(mix(night[p], day[p], 0.33), 'b0508a', 0.13) for p in day}
+
+
+def room(light, theme, led=True, neon=True, outside='evening'):
     """The break room, as wide as the panorama: the widget cuts off its right. Already in its colours, for a [light] and a theme.
-    In the dark only what has a light of its own shows: the machines, unless [neon] is failing, and the [led] of the coffee."""
+    In the dark only what has a light of its own shows: the machines, unless [neon] is failing, and the [led] of the coffee.
+    With the lights on, the window still shows what is [outside]."""
+    if light == 'dusk':
+        pixels = dusk(room('night', theme, led, neon), room('day', theme))
+        # Halfway between light and dark the lamps would have the colour of the wall.
+        for lamp in ROOM_LAMPS:
+            for y, row in enumerate(LAMP):
+                pixels |= {p: mix(pixels[p], LIGHT['K'], 0.35) for p in ((lamp - len(row) // 2 + x, y) for x, c in enumerate(row) if c == 'm')}
+        return window(pixels, light, theme)
     ground, walls, sky = SKY_HEIGHT - 2, ROOM_WALLS[light][theme], SKY_TINTS['evening'][theme]
     pixels = {(x, y): walls[4 if y >= ground and (x // 4 + y - ground) % 2 else 3 if y >= ground else 2 if y == ground - 1 else 1 if y >= ground - 9 else 0]
               for x in range(PANORAMA) for y in range(SKY_HEIGHT)}
@@ -484,12 +540,39 @@ def room(light, theme, led=True, neon=True):
             for x, c in enumerate(row):
                 if c != '.':
                     pixels[lamp - len(row) // 2 + x, y] = 'fff6c8' if c == 'E' and light == 'lit' else tint(c)
+    if light == 'sunset':
+        pixels = {p: mix(c, 'ff9450', 0.06) for p, c in pixels.items()}
+        # The low sun throws the two panes on the wall in front.
+        for pane in (25, 32):
+            for y in range(5):
+                for x in range(6):
+                    p = pane + x + y // 2, 10 + y
+                    pixels[p] = mix(pixels[p], 'ffc266', (0.6, 0.3)[theme])
+    return window(pixels, light if light == 'sunset' else outside, theme)
+
+
+def window(pixels, name, theme):
+    """The bands of the sky through the panes, squeezed, with the setting sun or the first stars."""
+    if name not in SKY_BANDS:
+        return pixels
+    left, top = next((x + 1, SKY_HEIGHT - 2 + BELOW - len(WINDOW) - above + 1) for shape, x, above in ROOM if shape is WINDOW)
+    tints, bottom = SKY_TINTS[name][theme], top + len(WINDOW) - 3
+    for y in range(top, bottom + 1):
+        for x in (*range(left, left + 6), *range(left + 7, left + 13)):
+            # In the middle of a lap, where the bands are straight.
+            pixels[x, y] = tints[band(name, -1, (bottom - y) * 3)]
+    if name == 'sunset':
+        pixels |= {(left + x, bottom - y): tints[2] for y, columns in enumerate((range(1, 5), range(1, 5), range(2, 4))) for x in columns}
+    else:
+        pixels |= {(left + 1, top + 1): tints[4], (left + 10, top): tints[4]}
     return pixels
 
 
 def bottle(light, theme, used, bubbles=()):
     """The water of the cooler, which goes down with every glass: [used] in half rows, the last one always stays. As the room is, already coloured.
     It covers the full bottle drawn there; the top row is always glass, so that the first glass already shows."""
+    if light == 'dusk':
+        return dusk(bottle('night', theme, used), bottle('day', theme, used))
     full = room(light, theme)
     wall, dark = full[COOLER_AT[0] - 2, COOLER_AT[1]], light == 'night' or theme
 
@@ -740,7 +823,9 @@ def resources(res):
         moon=({(x, y) for x, y in cutout('moon', 18, 3, 29, 15, '1d243b') if x < 8 or y > 6}, 'evening', 2),
     )
     pieces['clouds'] = (clouds(pieces), 'day', 3)
-    for name in ('sun', 'moon', 'clouds'):
+    pieces['setting_sun'] = (setting_sun(), 'sunset', 2)
+    pieces |= {f'{piece}_{name}': (pieces[piece][0], name, 3) for name in SKY_BANDS for piece in ('cloud', 'big_cloud', 'clouds')}
+    for name in ('sun', 'setting_sun', 'moon', 'clouds', *(f'clouds_{name}' for name in SKY_BANDS)):
         (res / 'drawable' / f'sky_{name}.xml').write_text(still(f'sky_piece_{name}'))
     # The grass thins out downwards, towards the text.
     fringe = {(x, y): 1 for x in range(PANORAMA) for y in range(3) if (x % 4 != 1, x % 2 == 0, x % 4 == 3)[y]}
@@ -757,8 +842,10 @@ def resources(res):
                 continue  # Same by day and by night: one is enough.
             png(res / folder / f'sky_piece_{name}.png', [rows(
                 dict.fromkeys(shape, 0), {0: SKY_TINTS[when][i][tint]},
-                width=PANORAMA + 2 * CLOUD_SPACING if name == 'clouds' else max(x for x, _ in shape) + 1, height=max(y for _, y in shape) + 1)])
-        colors = {f'sky_{q}_{n}': SKY_TINTS[q][i][k] for q in ('day', 'evening') for k, n in enumerate(('background', 'ground'))}
+                width=PANORAMA + 2 * CLOUD_SPACING if name.startswith('clouds') else max(x for x, _ in shape) + 1, height=max(y for _, y in shape) + 1)])
+        colors = {f'sky_{q}_{n}': SKY_TINTS[q][i][k] for q in ('day', *SKY_BANDS, 'evening') for k, n in enumerate(('background', 'ground'))}
+        colors |= {f'sky_{q}_band_{n}': SKY_TINTS[q][i][5 + n] for q, bands in SKY_BANDS.items() for n in range(len(bands))}
+        colors['sky_dusk_stars'] = SKY_TINTS['dusk'][i][4]
         colors['sky_stars'] = SKY_TINTS['evening'][i][3]
         (res / ('values', 'values-night')[i] / 'sky.xml').write_text(HEADER.format('The colours of the sky.') + '<resources>\n' + ''.join(
             f'    <color name="{n}">#{t.upper()}</color>\n' for n, t in colors.items()) + '</resources>\n')
@@ -829,8 +916,9 @@ def cooler(res):
         arrays.setdefault(f'cooler_{name}', []).append(f'@layout/cooler_{name}_{level}')
 
     for level in range(BOTTLE_LEVELS):
-        for light in ('day', 'lit', 'night'):
-            frames = [()] if light == 'night' else [(), *BUBBLES]
+        for light in ('day', 'sunset', 'dusk', 'lit', 'night'):
+            empty = light in ('dusk', 'night')
+            frames = [()] if empty else [(), *BUBBLES]
             looks = [[bottle(light, theme, level, bubbles) for bubbles in frames] for theme in (0, 1)]
             # Where there is no water left there are no bubbles: those frames are the still one.
             shown = [f'cooler_{light}_{level}_{n if looks[0][n] != looks[0][0] else 0}' for n in range(len(frames))]
@@ -839,9 +927,10 @@ def cooler(res):
                     png(res / folder / f'{name}.png', [rows(pixels, {t: t for t in pixels.values()}, width=BOTTLE[0], height=BOTTLE[1])])
             (res / 'drawable' / f'cooler_{light}_{level}.xml').write_text(still(shown[0]))
             arrays.setdefault(f'cooler_{light}', []).append(f'@drawable/cooler_{light}_{level}')
-            if light != 'night':
+            if not empty:
                 motion(f'drink_{light}', level, [(shown[0], BUBBLES_AFTER)] + [(name, BUBBLE_STEP) for name in shown[1:]] * 2 + [(shown[0], 200), (None, 1000)])
-        for name in ('on', 'off'):
+        for name in ('on', 'off', 'on_dusk', 'off_dusk'):
+            # room_lit_dusk_0 only differs in the window.
             motion(name, level, [(f'cooler_{frame.split("_")[1]}_{level}_0', ms) for frame, ms in ROOM_MOTIONS[name]])
     (res / 'values' / 'cooler.xml').write_text(HEADER.format('The water of the cooler, by level.') + '<resources>\n' + ''.join(
         f'    <array name="{name}">\n' + ''.join(f'        <item>{item}</item>\n' for item in items) + '    </array>\n' for name, items in arrays.items()) + '</resources>\n')

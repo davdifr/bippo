@@ -3,7 +3,18 @@
 <resources>
     <color name="sky_day_background">#203A63</color>
     <color name="sky_day_ground">#35604A</color>
+    <color name="sky_sunset_background">#46305F</color>
+    <color name="sky_sunset_ground">#4D5B3C</color>
+    <color name="sky_dusk_background">#22234D</color>
+    <color name="sky_dusk_ground">#2A2F52</color>
     <color name="sky_evening_background">#1A1D42</color>
     <color name="sky_evening_ground">#2B2F5C</color>
+    <color name="sky_sunset_band_0">#C8693F</color>
+    <color name="sky_sunset_band_1">#A04A4C</color>
+    <color name="sky_sunset_band_2">#6F3A5C</color>
+    <color name="sky_dusk_band_0">#8A4552</color>
+    <color name="sky_dusk_band_1">#5F3A66</color>
+    <color name="sky_dusk_band_2">#3A3163</color>
+    <color name="sky_dusk_stars">#E8D6E6</color>
     <color name="sky_stars">#B9BDE6</color>
 </resources>

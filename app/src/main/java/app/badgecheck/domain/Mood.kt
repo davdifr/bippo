@@ -50,10 +50,27 @@ private fun pastime(now: LocalDateTime): Mood {
     return if (last == Mood.BALL && isDark(now)) Mood.HEADPHONES else last
 }
 
-fun isDark(now: LocalDateTime): Boolean {
-    val (sunrise, sunset) = sun(now.toLocalDate())
-    return now < sunrise || now >= sunset
+/** What is outside. At dawn it goes the other way round, from dusk to the low sun of the sunset. */
+enum class Sky {
+    DAY, SUNSET, DUSK, NIGHT;
+
+    val isDark: Boolean get() = this == DUSK || this == NIGHT
 }
+
+/** How long the low sun lasts, and how long the light once it is gone. */
+private const val TWILIGHT_MINUTES = 20L
+
+fun sky(now: LocalDateTime): Sky {
+    val (sunrise, sunset) = sun(now.toLocalDate())
+    return when {
+        now < sunrise.minusMinutes(TWILIGHT_MINUTES) || now >= sunset.plusMinutes(TWILIGHT_MINUTES) -> Sky.NIGHT
+        now < sunrise || now >= sunset -> Sky.DUSK
+        now < sunrise.plusMinutes(TWILIGHT_MINUTES) || now >= sunset.minusMinutes(TWILIGHT_MINUTES) -> Sky.SUNSET
+        else -> Sky.DAY
+    }
+}
+
+fun isDark(now: LocalDateTime): Boolean = sky(now).isDark
 
 private val ROME = ZoneId.of("Europe/Rome")
 private const val LATITUDE = 42.0
@@ -78,11 +95,12 @@ internal fun sun(date: LocalDate): Pair<LocalDateTime, LocalDateTime> {
 fun nextMoodChange(now: LocalDateTime, current: Mood, prefs: AppSettings): LocalDateTime {
     if (current == Mood.PARTY) return now.plusSeconds(PARTY_SECONDS)
     val today = now.toLocalDate()
+    val skyChanges = sun(today).toList().flatMap { listOf(it.minusMinutes(TWILIGHT_MINUTES), it, it.plusMinutes(TWILIGHT_MINUTES)) }
     val slots = when {
         current.leisure -> SLOTS
         prefs.lunch -> listOf(WAKE_UP, AFTERNOON, prefs.lunchStart, prefs.lunchEnd)
         else -> listOf(WAKE_UP, AFTERNOON)
     }
-    return ((slots + EVENING).map(today::atTime) + sun(today).toList()).filter { it.isAfter(now) }.minOrNull()
+    return ((slots + EVENING).map(today::atTime) + skyChanges).filter { it.isAfter(now) }.minOrNull()
         ?: today.plusDays(1).atTime(WAKE_UP)
 }

@@ -66,7 +66,8 @@ import app.badgecheck.domain.Mood
 import app.badgecheck.domain.Summary
 import app.badgecheck.domain.dayView
 import app.badgecheck.domain.duration
-import app.badgecheck.domain.isDark
+import app.badgecheck.domain.Sky
+import app.badgecheck.domain.sky
 import app.badgecheck.domain.mood
 import app.badgecheck.domain.summary
 import app.badgecheck.duringBackup
@@ -137,13 +138,13 @@ class BadgeWidget : GlanceAppWidget() {
             val prefs by settings.flow.collectAsState(initialPrefs)
             val party by timeClock.party.collectAsState()
             val pause by context.badgeApp.water.state.collectAsState()
-            WidgetContent(dayView(workday, now), summary(week), hourBank, mood(workday, now, prefs, party), isDark(now), prefs.mascot ?: MascotLook.ORIGINAL, context.animationsEnabled, pause)
+            WidgetContent(dayView(workday, now), summary(week), hourBank, mood(workday, now, prefs, party), sky(now), prefs.mascot ?: MascotLook.ORIGINAL, context.animationsEnabled, pause)
         }
     }
 }
 
 @Composable
-internal fun WidgetContent(dayView: DayView, week: Summary, hourBank: HourBank, mood: Mood, isDark: Boolean, look: MascotLook, animated: Boolean = true, pause: Break = Break()) {
+internal fun WidgetContent(dayView: DayView, week: Summary, hourBank: HourBank, mood: Mood, sky: Sky, look: MascotLook, animated: Boolean = true, pause: Break = Break()) {
     val space = LocalSize.current
     val backdrop = GlanceModifier
         .fillMaxSize()
@@ -159,13 +160,13 @@ internal fun WidgetContent(dayView: DayView, week: Summary, hourBank: HourBank, 
             else -> LeftBehind(mood, look.form, animated, it)
         }
     }
-    val scene: @Composable (Int, Dp) -> Unit = { columns, height -> Scene(mood, look, isDark, animated, columns, height, pause) }
-    val panorama: @Composable (Dp, GlanceModifier) -> Unit = { pixel, place -> Panorama(mood, look, isDark, animated, pixel, place, pause) }
+    val scene: @Composable (Int, Dp) -> Unit = { columns, height -> Scene(mood, look, sky, animated, columns, height, pause) }
+    val panorama: @Composable (Dp, GlanceModifier) -> Unit = { pixel, place -> Panorama(mood, look, sky, animated, pixel, place, pause) }
     // On a day off clocking in is the exception, and clocking out is only needed at the end of the day: until then, no button should call for attention.
     val inviting = !mood.leisure && (dayView.alert || dayView.buttons.none { it.action == BadgeAction.CLOCK_OUT })
     // While the mascot is away nothing changes here: rebuilt at every step, what it left would start its gesture over each time.
     val step = pause.step.takeIf { it.inOffice || pause.breakRoom == null }
-    Fresh(listOf(dayView, week, hourBank, mood, isDark, look, animated, space, fontScale, step ?: "away")) {
+    Fresh(listOf(dayView, week, hourBank, mood, sky, look, animated, space, fontScale, step ?: "away")) {
         when {
             space.height < WidgetFormats.SQUARE.height ->
                 RowLayout(dayView, space.width, inviting, scene, backdrop)
@@ -315,17 +316,27 @@ private const val FADE_COLUMNS = 3
 
 /** The mascot under the sky, at the end of the 4×1. The artwork rests on the bottom and is taller than the widget, which cuts its top off. */
 @Composable
-private fun Scene(mood: Mood, look: MascotLook, isDark: Boolean, animated: Boolean, columns: Int, height: Dp, pause: Break) {
-    val (sky, motion) = when {
+private fun Scene(mood: Mood, look: MascotLook, sky: Sky, animated: Boolean, columns: Int, height: Dp, pause: Break) {
+    val (art, motion) = when {
         mood == Mood.NIGHT -> when (columns) {
             NARROW -> R.drawable.sky_night_26 to R.layout.sky_motion_night_26
             MEDIUM -> R.drawable.sky_night_33 to R.layout.sky_motion_night_33
             else -> R.drawable.sky_night_48 to R.layout.sky_motion_night_48
         }
-        isDark -> when (columns) {
+        sky == Sky.NIGHT -> when (columns) {
             NARROW -> R.drawable.sky_evening_26 to R.layout.sky_motion_evening_26
             MEDIUM -> R.drawable.sky_evening_33 to R.layout.sky_motion_evening_33
             else -> R.drawable.sky_evening_48 to R.layout.sky_motion_evening_48
+        }
+        sky == Sky.DUSK -> when (columns) {
+            NARROW -> R.drawable.sky_dusk_26 to R.layout.sky_motion_dusk_26
+            MEDIUM -> R.drawable.sky_dusk_33 to R.layout.sky_motion_dusk_33
+            else -> R.drawable.sky_dusk_48 to R.layout.sky_motion_dusk_48
+        }
+        sky == Sky.SUNSET -> when (columns) {
+            NARROW -> R.drawable.sky_sunset_26 to R.layout.sky_motion_sunset_26
+            MEDIUM -> R.drawable.sky_sunset_33 to R.layout.sky_motion_sunset_33
+            else -> R.drawable.sky_sunset_48 to R.layout.sky_motion_sunset_48
         }
         else -> when (columns) {
             NARROW -> R.drawable.sky_day_26 to R.layout.sky_motion_day_26
@@ -334,7 +345,7 @@ private fun Scene(mood: Mood, look: MascotLook, isDark: Boolean, animated: Boole
         }
     }
     val pixel = crispSize(height, LocalContext.current.resources.displayMetrics.density).height / MASCOT_HEIGHT
-    Image(ImageProvider(sky), contentDescription = null, GlanceModifier.size(pixel * columns, pixel * SKY_HEIGHT), ContentScale.FillBounds)
+    Image(ImageProvider(art), contentDescription = null, GlanceModifier.size(pixel * columns, pixel * SKY_HEIGHT), ContentScale.FillBounds)
     // Cloud and stars move only where the sky is full, not in the fade towards the text.
     if (animated) {
         AndroidRemoteViews(
@@ -358,35 +369,47 @@ private const val CLOUD_ROWS = 7
 private const val FRINGE_ROWS = 3
 private const val GROUND_ROWS = 2
 
+/** The wide sky at each time of day. By night no clouds, only stars. */
+private enum class PanoramaArt(val background: Int, val panorama: Int, val motion: Int, val fringe: Int, val clouds: Int?) {
+    DAY(R.color.sky_day_background, R.drawable.sky_day_panorama, R.layout.sky_motion_day_panorama, R.drawable.sky_day_fringe, R.drawable.sky_clouds),
+    SUNSET(R.color.sky_sunset_background, R.drawable.sky_sunset_panorama, R.layout.sky_motion_sunset_panorama, R.drawable.sky_sunset_fringe, R.drawable.sky_clouds_sunset),
+    DUSK(R.color.sky_dusk_background, R.drawable.sky_dusk_panorama, R.layout.sky_motion_dusk_panorama, R.drawable.sky_dusk_fringe, R.drawable.sky_clouds_dusk),
+    NIGHT(R.color.sky_evening_background, R.drawable.sky_evening_panorama, R.layout.sky_motion_evening_panorama, R.drawable.sky_evening_fringe, null);
+
+    companion object {
+        fun of(sky: Sky) = valueOf(sky.name)
+    }
+}
+
 /**
  * The top of the app: sun or moon on the left, the mascot on the right, grass that thins out towards the text.
  * The sky fills the height left over by the rest; the artwork rests on the ground and is cut on the left and at the top.
  */
 @Composable
-private fun Panorama(mood: Mood, look: MascotLook, isDark: Boolean, animated: Boolean, pixel: Dp, modifier: GlanceModifier, pause: Break) {
-    val night = isDark || mood == Mood.NIGHT
-    val sky = GlanceModifier.size(pixel * PANORAMA, pixel * SKY_HEIGHT)
-    val background = ImageProvider(if (night) R.color.sky_evening_background else R.color.sky_day_background)
+private fun Panorama(mood: Mood, look: MascotLook, sky: Sky, animated: Boolean, pixel: Dp, modifier: GlanceModifier, pause: Break) {
+    val art = PanoramaArt.of(if (mood == Mood.NIGHT) Sky.NIGHT else sky)
+    val size = GlanceModifier.size(pixel * PANORAMA, pixel * SKY_HEIGHT)
+    val background = ImageProvider(art.background)
     Column(modifier.fillMaxWidth()) {
         Box(GlanceModifier.fillMaxWidth().defaultWeight().background(background), contentAlignment = Alignment.BottomEnd) {
-            Image(ImageProvider(if (night) R.drawable.sky_evening_panorama else R.drawable.sky_day_panorama), null, sky, ContentScale.FillBounds)
-            if (!night) Celestial(R.drawable.sky_sun, pixel, 8, 8, bottom = 6)
+            Image(ImageProvider(art.panorama), null, size, ContentScale.FillBounds)
+            if (art == PanoramaArt.DAY) Celestial(R.drawable.sky_sun, pixel, 8, 8, bottom = 6)
+            if (art == PanoramaArt.SUNSET) Celestial(R.drawable.sky_setting_sun, pixel, 8, 5, bottom = GROUND_ROWS)
             if (animated) {
-                val motion = if (night) R.layout.sky_motion_evening_panorama else R.layout.sky_motion_day_panorama
-                AndroidRemoteViews(RemoteViews(LocalContext.current.packageName, motion), sky)
-            } else if (!night) {
+                AndroidRemoteViews(RemoteViews(LocalContext.current.packageName, art.motion), size)
+            } else if (art.clouds != null) {
                 Box(GlanceModifier.padding(bottom = pixel * (GROUND_ROWS + 20 - CLOUD_ROWS))) {
-                    Image(ImageProvider(R.drawable.sky_clouds), null, GlanceModifier.size(pixel * CLOUD_STRIP, pixel * CLOUD_ROWS), ContentScale.FillBounds)
+                    Image(ImageProvider(art.clouds), null, GlanceModifier.size(pixel * CLOUD_STRIP, pixel * CLOUD_ROWS), ContentScale.FillBounds)
                 }
             }
             // Its own patch of sky keeps the stars out of the crescent.
-            if (night) Celestial(R.drawable.sky_moon, pixel, 11, 12, bottom = 3, GlanceModifier.background(background))
+            if (art == PanoramaArt.NIGHT) Celestial(R.drawable.sky_moon, pixel, 11, 12, bottom = 3, GlanceModifier.background(background))
             if (animated && mood == Mood.PARTY) Confetti(pixel)
             InOffice(pause, mood, look, animated, pixel, right = 3)
         }
         Box(GlanceModifier.fillMaxWidth().height(pixel * FRINGE_ROWS), contentAlignment = Alignment.TopEnd) {
             Image(
-                ImageProvider(if (night) R.drawable.sky_evening_fringe else R.drawable.sky_day_fringe), null,
+                ImageProvider(art.fringe), null,
                 GlanceModifier.size(pixel * PANORAMA, pixel * FRINGE_ROWS), ContentScale.FillBounds,
             )
         }

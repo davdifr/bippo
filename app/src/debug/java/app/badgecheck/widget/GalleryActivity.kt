@@ -44,7 +44,8 @@ import app.badgecheck.domain.WorkMode
 import app.badgecheck.domain.Workday
 import app.badgecheck.domain.applyAction
 import app.badgecheck.domain.dayView
-import app.badgecheck.domain.isDark
+import app.badgecheck.domain.Sky
+import app.badgecheck.domain.sky
 import app.badgecheck.domain.mood
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -76,12 +77,14 @@ class GalleryActivity : ComponentActivity() {
         val animated = !intent.getBooleanExtra("still", false)
         val pause = intent.getStringExtra("step")?.let { Break(BreakStep.valueOf(it), Side.RIGHT) } ?: Break()
         val coffee = intent.getBooleanExtra("coffee", false)
+        val forced = intent.getStringExtra("sky")?.let(Sky::valueOf)
         lifecycleScope.launch {
             val samples = if (coffee) List(8) { n ->
-                CoffeeSample(n, pause, intent.getBooleanExtra("dark", false), looks[(first + n * 7) % looks.size], animated).compose(this@GalleryActivity, size = format)
-            } else states().mapIndexed { n, (dayView, mood, isDark) ->
+                CoffeeSample(n, pause, forced ?: Sky.DAY, looks[(first + n * 7) % looks.size], animated).compose(this@GalleryActivity, size = format)
+            } else states().mapIndexed { n, (dayView, mood, itsSky) ->
+                val sky = forced ?: itsSky
                 // Steps of 7 go through every coat and marking.
-                Sample(dayView, mood, isDark, looks[(first + n * 7) % looks.size], animated, pause).compose(this@GalleryActivity, size = format)
+                Sample(dayView, mood, sky, looks[(first + n * 7) % looks.size], animated, pause).compose(this@GalleryActivity, size = format)
             }
             setContent {
                 FlowRow(
@@ -100,13 +103,13 @@ class GalleryActivity : ComponentActivity() {
         }
     }
 
-    private fun states(): List<Triple<DayView, Mood, Boolean>> {
+    private fun states(): List<Triple<DayView, Mood, Sky>> {
         val today = LocalDate.of(2026, 12, 22)
         fun at(time: String) = today.atTime(LocalTime.parse(time))
         val office = applyAction(BadgeAction.CLOCK_IN, null, at("08:30"))!!
         val home = applyAction(BadgeAction.REMOTE, null, at("08:30"))!!
         val arrival = office.copy(clockIn = LocalTime.of(8, 28), clockInOrigin = Origin.ESTIMATED)
-        fun status(workday: Workday?, now: LocalDateTime) = Triple(dayView(workday, now), mood(workday, now, AppSettings()), isDark(now))
+        fun status(workday: Workday?, now: LocalDateTime) = Triple(dayView(workday, now), mood(workday, now, AppSettings()), sky(now))
         return listOf(
             status(null, at("08:00")),
             status(arrival, at("08:30")),
@@ -121,28 +124,28 @@ class GalleryActivity : ComponentActivity() {
             status(Workday(today, WorkMode.ABSENT, note = "PAR"), at("10:00")),
             status(applyAction(BadgeAction.CLOCK_OUT, office, at("15:20")), at("15:20")),
             status(applyAction(BadgeAction.CLOCK_OUT, office, at("17:20")), at("23:00")),
-        ) + Mood.entries.filter { it.leisure }.map { it to (it.ordinal % 2 == 1 && it != Mood.BALL) }.map { (mood, isDark) ->
-            status(applyAction(BadgeAction.CLOCK_OUT, office, at("17:20")), at("17:20")).copy(second = mood, third = isDark)
+        ) + Mood.entries.filter { it.leisure }.map { it to if (it.ordinal % 2 == 1 && it != Mood.BALL) Sky.NIGHT else Sky.DAY }.map { (mood, sky) ->
+            status(applyAction(BadgeAction.CLOCK_OUT, office, at("17:20")), at("17:20")).copy(second = mood, third = sky)
         }
     }
 }
 
 private class Sample(
-    private val dayView: DayView, private val mood: Mood, private val isDark: Boolean, private val look: MascotLook, private val animated: Boolean, private val pause: Break,
+    private val dayView: DayView, private val mood: Mood, private val sky: Sky, private val look: MascotLook, private val animated: Boolean, private val pause: Break,
 ) : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) = provideContent {
-        WidgetContent(dayView, Summary(3, 1, 0, 1055, 25), HourBank(45, emptyList()), mood, isDark, look, animated, pause)
+        WidgetContent(dayView, Summary(3, 1, 0, 1055, 25), HourBank(45, emptyList()), mood, sky, look, animated, pause)
     }
 }
 
-private class CoffeeSample(private val n: Int, private val pause: Break, private val isDark: Boolean, private val look: MascotLook, private val animated: Boolean) : GlanceAppWidget() {
+private class CoffeeSample(private val n: Int, private val pause: Break, private val sky: Sky, private val look: MascotLook, private val animated: Boolean) : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) = provideContent {
         // Every text the widget can show, one after the other.
         val next = listOf(NextGlass.At(LocalDateTime.of(2026, 12, 22, 11, 10)), NextGlass.Now, NextGlass.Tomorrow, NextGlass.Done)
-        CoffeeContent(pause, n + if (n == 7) 1 else 0, 8, next[n % 4], isDark, look, animated)
+        CoffeeContent(pause, n + if (n == 7) 1 else 0, 8, next[n % 4], sky, look, animated)
     }
 }

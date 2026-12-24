@@ -29,6 +29,48 @@
         <item>@layout/cooler_drink_day_10</item>
         <item>@layout/cooler_drink_day_11</item>
     </array>
+    <array name="cooler_sunset">
+        <item>@drawable/cooler_sunset_0</item>
+        <item>@drawable/cooler_sunset_1</item>
+        <item>@drawable/cooler_sunset_2</item>
+        <item>@drawable/cooler_sunset_3</item>
+        <item>@drawable/cooler_sunset_4</item>
+        <item>@drawable/cooler_sunset_5</item>
+        <item>@drawable/cooler_sunset_6</item>
+        <item>@drawable/cooler_sunset_7</item>
+        <item>@drawable/cooler_sunset_8</item>
+        <item>@drawable/cooler_sunset_9</item>
+        <item>@drawable/cooler_sunset_10</item>
+        <item>@drawable/cooler_sunset_11</item>
+    </array>
+    <array name="cooler_drink_sunset">
+        <item>@layout/cooler_drink_sunset_0</item>
+        <item>@layout/cooler_drink_sunset_1</item>
+        <item>@layout/cooler_drink_sunset_2</item>
+        <item>@layout/cooler_drink_sunset_3</item>
+        <item>@layout/cooler_drink_sunset_4</item>
+        <item>@layout/cooler_drink_sunset_5</item>
+        <item>@layout/cooler_drink_sunset_6</item>
+        <item>@layout/cooler_drink_sunset_7</item>
+        <item>@layout/cooler_drink_sunset_8</item>
+        <item>@layout/cooler_drink_sunset_9</item>
+        <item>@layout/cooler_drink_sunset_10</item>
+        <item>@layout/cooler_drink_sunset_11</item>
+    </array>
+    <array name="cooler_dusk">
+        <item>@drawable/cooler_dusk_0</item>
+        <item>@drawable/cooler_dusk_1</item>
+        <item>@drawable/cooler_dusk_2</item>
+        <item>@drawable/cooler_dusk_3</item>
+        <item>@drawable/cooler_dusk_4</item>
+        <item>@drawable/cooler_dusk_5</item>
+        <item>@drawable/cooler_dusk_6</item>
+        <item>@drawable/cooler_dusk_7</item>
+        <item>@drawable/cooler_dusk_8</item>
+        <item>@drawable/cooler_dusk_9</item>
+        <item>@drawable/cooler_dusk_10</item>
+        <item>@drawable/cooler_dusk_11</item>
+    </array>
     <array name="cooler_lit">
         <item>@drawable/cooler_lit_0</item>
         <item>@drawable/cooler_lit_1</item>
@@ -98,5 +140,33 @@
         <item>@layout/cooler_off_9</item>
         <item>@layout/cooler_off_10</item>
         <item>@layout/cooler_off_11</item>
+    </array>
+    <array name="cooler_on_dusk">
+        <item>@layout/cooler_on_dusk_0</item>
+        <item>@layout/cooler_on_dusk_1</item>
+        <item>@layout/cooler_on_dusk_2</item>
+        <item>@layout/cooler_on_dusk_3</item>
+        <item>@layout/cooler_on_dusk_4</item>
+        <item>@layout/cooler_on_dusk_5</item>
+        <item>@layout/cooler_on_dusk_6</item>
+        <item>@layout/cooler_on_dusk_7</item>
+        <item>@layout/cooler_on_dusk_8</item>
+        <item>@layout/cooler_on_dusk_9</item>
+        <item>@layout/cooler_on_dusk_10</item>
+        <item>@layout/cooler_on_dusk_11</item>
+    </array>
+    <array name="cooler_off_dusk">
+        <item>@layout/cooler_off_dusk_0</item>
+        <item>@layout/cooler_off_dusk_1</item>
+        <item>@layout/cooler_off_dusk_2</item>
+        <item>@layout/cooler_off_dusk_3</item>
+        <item>@layout/cooler_off_dusk_4</item>
+        <item>@layout/cooler_off_dusk_5</item>
+        <item>@layout/cooler_off_dusk_6</item>
+        <item>@layout/cooler_off_dusk_7</item>
+        <item>@layout/cooler_off_dusk_8</item>
+        <item>@layout/cooler_off_dusk_9</item>
+        <item>@layout/cooler_off_dusk_10</item>
+        <item>@layout/cooler_off_dusk_11</item>
     </array>
 </resources>

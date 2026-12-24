@@ -68,10 +68,8 @@ class MoodTest {
         assertEquals(at("22:00"), leisure(at("21:30")))
         assertEquals(at("05:00", tuesday.plusDays(1)), nextMoodChange(at("22:00"), Mood.NIGHT, AppSettings(lunch = false)))
         // At work the mascot does not change: only the sky does.
-        assertEquals(sunrise, nextMoodChange(at("05:00"), Mood.WORK, AppSettings(lunch = false)))
-        assertEquals(at("14:00"), nextMoodChange(sunrise, Mood.WORK, AppSettings(lunch = false)))
-        assertEquals(sunset, nextMoodChange(at("14:00"), Mood.WORK, AppSettings(lunch = false)))
-        assertEquals(at("22:00"), nextMoodChange(sunset, Mood.WORK, AppSettings(lunch = false)))
+        val changes = listOf(sunrise.minusMinutes(20), sunrise, sunrise.plusMinutes(20), at("14:00"), sunset.minusMinutes(20), sunset, sunset.plusMinutes(20), at("22:00"))
+        assertEquals(changes, generateSequence(at("05:00")) { nextMoodChange(it, Mood.WORK, AppSettings(lunch = false)) }.drop(1).take(changes.size).toList())
     }
 
     @Test fun `sunrise and sunset match those of Rome within a few minutes`() {
@@ -88,6 +86,25 @@ class MoodTest {
         assertTrue(isDark(at("07:00")))
         assertTrue(!isDark(at("12:00")))
         assertTrue(isDark(at("18:00")))
+    }
+
+    @Test fun `the sky goes through sunset and dusk, and back at dawn`() {
+        for (day in 0L..364L) {
+            val date = tuesday.plusDays(day)
+            val skies = (0L until 1440L).map { sky(date.atStartOfDay().plusMinutes(it)) }
+            val order = skies.filterIndexed { n, sky -> n == 0 || skies[n - 1] != sky }
+            assertEquals(listOf(Sky.NIGHT, Sky.DUSK, Sky.SUNSET, Sky.DAY, Sky.SUNSET, Sky.DUSK, Sky.NIGHT), order)
+            // The widget wakes up at every change.
+            var now = date.atTime(5, 0)
+            val seen = mutableListOf(sky(now))
+            while (now.toLocalDate() == date) {
+                now = nextMoodChange(now, Mood.WORK, AppSettings())
+                sky(now).let { if (it != seen.last()) seen += it }
+            }
+            assertEquals(order, seen)
+            // Whoever sleeps, sleeps in the dark.
+            assertEquals(Sky.NIGHT, sky(date.atTime(22, 0)))
+        }
     }
 
     @Test fun `pastimes alternate and the ball stays home in the dark`() {

@@ -54,7 +54,8 @@ import app.badgecheck.domain.MascotLook
 import app.badgecheck.domain.NextGlass
 import app.badgecheck.domain.coolerLevel
 import app.badgecheck.domain.glassCount
-import app.badgecheck.domain.isDark
+import app.badgecheck.domain.Sky
+import app.badgecheck.domain.sky
 import app.badgecheck.domain.nextGlass
 import app.badgecheck.domain.text
 import app.badgecheck.ui.MainActivity
@@ -83,7 +84,7 @@ class CoffeeWidget : GlanceAppWidget() {
             val glasses = remember(today) { water.observe(today) }.collectAsState(initialGlasses).value.filter { it.date == today }
             val prefs by settings.flow.collectAsState(initialPrefs)
             val reminder by settings.waterReminder.collectAsState(initialReminder)
-            CoffeeContent(state, glasses.size, prefs.waterGoal, nextGlass(glasses, reminder, now, prefs), isDark(now), prefs.mascot ?: MascotLook.ORIGINAL, context.animationsEnabled)
+            CoffeeContent(state, glasses.size, prefs.waterGoal, nextGlass(glasses, reminder, now, prefs), sky(now), prefs.mascot ?: MascotLook.ORIGINAL, context.animationsEnabled)
         }
     }
 }
@@ -92,7 +93,7 @@ class CoffeeWidget : GlanceAppWidget() {
 private const val BESIDE_COOLER = 9
 
 @Composable
-internal fun CoffeeContent(state: Break, glasses: Int, goal: Int, next: NextGlass, isDark: Boolean, look: MascotLook, animated: Boolean) {
+internal fun CoffeeContent(state: Break, glasses: Int, goal: Int, next: NextGlass, sky: Sky, look: MascotLook, animated: Boolean) {
     val space = LocalSize.current
     val beside = space.width >= WidgetFormats.EXPANDED.width
     val padding = if (beside) 18.dp else 14.dp
@@ -126,7 +127,7 @@ internal fun CoffeeContent(state: Break, glasses: Int, goal: Int, next: NextGlas
         }
     }
 
-    Fresh(listOf(state, glasses, goal, next, isDark, look, animated, space, fontScale)) {
+    Fresh(listOf(state, glasses, goal, next, sky, look, animated, space, fontScale)) {
         Column(
             GlanceModifier.fillMaxSize().appWidgetBackground().cornerRadius(android.R.dimen.system_app_widget_background_radius).background(WidgetColors.backdrop)
                 .clickable(actionStartActivity<MainActivity>(actionParametersOf(SCREEN to Screen.TODAY.name))),
@@ -134,7 +135,7 @@ internal fun CoffeeContent(state: Break, glasses: Int, goal: Int, next: NextGlas
         ) {
             if (pixel >= SMALLEST_PIXEL) {
                 val density = LocalContext.current.resources.displayMetrics.density
-                Room(state, glasses, goal, isDark, look, animated, (floor(pixel.value * density) / density).dp, GlanceModifier.fillMaxWidth().defaultWeight())
+                Room(state, glasses, goal, sky, look, animated, (floor(pixel.value * density) / density).dp, GlanceModifier.fillMaxWidth().defaultWeight())
             }
             Column(GlanceModifier.fillMaxWidth().padding(padding, 4.dp, padding, padding)) {
                 if (beside) {
@@ -164,19 +165,25 @@ private const val BOTTLE_BOTTOM = 11
 
 /** The water left. It changes light with the room, and goes down while the mascot drinks. */
 @Composable
-private fun Cooler(state: Break, glasses: Int, goal: Int, isDark: Boolean, animated: Boolean, size: GlanceModifier) {
+private fun Cooler(state: Break, glasses: Int, goal: Int, sky: Sky, animated: Boolean, size: GlanceModifier) {
     val context = LocalContext.current
     fun pick(levels: Int, level: Int) = context.resources.obtainTypedArray(levels).use { it.getResourceId(level, 0) }
     val before = coolerLevel(state.glassesBefore ?: glasses, goal)
     val drinking = state.step == BreakStep.DRINKING
-    val still = if (!isDark) R.array.cooler_day else if (state.inBreakRoom) R.array.cooler_lit else R.array.cooler_night
+    val still = when {
+        sky.isDark && state.inBreakRoom -> R.array.cooler_lit
+        sky == Sky.DAY -> R.array.cooler_day
+        sky == Sky.SUNSET -> R.array.cooler_sunset
+        sky == Sky.DUSK -> R.array.cooler_dusk
+        else -> R.array.cooler_night
+    }
     Image(ImageProvider(pick(still, if (drinking) coolerLevel(glasses, goal) else before)), null, size, ContentScale.FillBounds)
     val motion = when {
         !animated || state.breakRoom == null -> null
         // The level of before on top: when it goes, there is the new one.
-        drinking -> if (isDark) R.array.cooler_drink_lit else R.array.cooler_drink_day
-        isDark && state.step == BreakStep.ARRIVING -> R.array.cooler_on
-        isDark && state.step == BreakStep.COMING_BACK -> R.array.cooler_off
+        drinking -> if (sky.isDark) R.array.cooler_drink_lit else if (sky == Sky.SUNSET) R.array.cooler_drink_sunset else R.array.cooler_drink_day
+        sky.isDark && state.step == BreakStep.ARRIVING -> if (sky == Sky.DUSK) R.array.cooler_on_dusk else R.array.cooler_on
+        sky.isDark && state.step == BreakStep.COMING_BACK -> if (sky == Sky.DUSK) R.array.cooler_off_dusk else R.array.cooler_off
         else -> null
     }
     if (motion != null) AndroidRemoteViews(RemoteViews(context.packageName, pick(motion, before)), size)
@@ -184,7 +191,7 @@ private fun Cooler(state: Break, glasses: Int, goal: Int, isDark: Boolean, anima
 
 /** Left to right: cooler, coffee, snacks, drinks. The mascot stops next to the cooler; without animations it is simply there. */
 @Composable
-private fun Room(state: Break, glasses: Int, goal: Int, isDark: Boolean, look: MascotLook, animated: Boolean, pixel: Dp, modifier: GlanceModifier) {
+private fun Room(state: Break, glasses: Int, goal: Int, sky: Sky, look: MascotLook, animated: Boolean, pixel: Dp, modifier: GlanceModifier) {
     val step = state.step
     val height = pixel * MASCOT_HEIGHT
 
@@ -197,19 +204,25 @@ private fun Room(state: Break, glasses: Int, goal: Int, isDark: Boolean, look: M
     fun Figure(art: Int, still: Int) = Place(BESIDE_COOLER) { MascotFigure(look, if (animated) art else still, animated, height) }
     Box(modifier, contentAlignment = Alignment.BottomStart) {
         val size = GlanceModifier.size(pixel * PANORAMA, pixel * SKY_HEIGHT)
-        val background = if (!isDark) R.drawable.room else if (state.inBreakRoom) R.drawable.room_lit else R.drawable.room_night
+        val dusk = sky == Sky.DUSK
+        val background = when (sky) {
+            Sky.DAY -> R.drawable.room
+            Sky.SUNSET -> R.drawable.room_sunset
+            Sky.DUSK -> if (state.inBreakRoom) R.drawable.room_lit_dusk else R.drawable.room_dusk
+            Sky.NIGHT -> if (state.inBreakRoom) R.drawable.room_lit else R.drawable.room_night
+        }
         Image(ImageProvider(background), "Area caffè", size, ContentScale.FillBounds)
         // After dark the light goes on when the mascot comes in, and off once it has left.
         val lights = when {
-            !isDark || !animated -> null
-            step == BreakStep.ARRIVING -> R.layout.room_motion_on
-            step == BreakStep.COMING_BACK && state.breakRoom != null -> R.layout.room_motion_off
-            state.inBreakRoom -> null
+            !sky.isDark || !animated -> null
+            step == BreakStep.ARRIVING -> if (dusk) R.layout.room_motion_on_dusk else R.layout.room_motion_on
+            step == BreakStep.COMING_BACK && state.breakRoom != null -> if (dusk) R.layout.room_motion_off_dusk else R.layout.room_motion_off
+            state.inBreakRoom || dusk -> null
             else -> R.layout.room_motion_night
         }
         if (lights != null) AndroidRemoteViews(RemoteViews(LocalContext.current.packageName, lights), size)
         Box(GlanceModifier.padding(start = pixel * BOTTLE_LEFT, bottom = pixel * BOTTLE_BOTTOM)) {
-            Cooler(state, glasses, goal, isDark, animated, GlanceModifier.size(pixel * BOTTLE_WIDTH, pixel * BOTTLE_HEIGHT))
+            Cooler(state, glasses, goal, sky, animated, GlanceModifier.size(pixel * BOTTLE_WIDTH, pixel * BOTTLE_HEIGHT))
         }
         when (step) {
             BreakStep.WAITING -> Figure(R.array.mascot_greeting_layouts, R.array.mascot_greeting_0)

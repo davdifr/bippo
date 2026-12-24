@@ -44,6 +44,7 @@ Un secondo widget, **Area caffè**, sta accanto al primo. Quando è ora di bere 
 dal computer alla palla, passa da un widget all'altro e aspetta vicino al boccione: segni il bicchiere e torna a quello che stava
 facendo. Il widget dice sempre a che ora tocca al prossimo bicchiere: se ne bevi due di fila, quelli che restano si distribuiscono sul
 resto della giornata. Intanto a terra qualcosa si muove: la tazza fuma, sul libro si posa una farfalla. Se la ignori se ne va da sola dopo 20 minuti.
+Il cielo segue il sole: venti minuti di tramonto, venti di crepuscolo e poi la notte, e al contrario all'alba.
 Dopo il tramonto la stanza è buia: la luce si accende quando la mascotte entra e si spegne quando è uscita.
 Il boccione scende a ogni bicchiere, è quasi vuoto quando raggiungi l'obiettivo e il giorno dopo è di nuovo pieno.
 
