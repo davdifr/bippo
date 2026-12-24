@@ -275,12 +275,17 @@ def walk(meal):
 
 
 def drink(coffee):
-    """The mug without its handle is a glass, with a light rim."""
+    """The mug without its handle is a glass, with a light rim. With its coffee the mascot stands one row behind the mug; here
+    it has just walked in and will walk off again, so it comes down with its feet on the ground. The glass stays where it was."""
+    front = {x for (x, y), c in coffee[-1].items() if c == 'C' and y == HEIGHT - 2 and x < 8}
     result = []
     for pixels in coffee:
         glass = {p for p, c in pixels.items() if c == 'Y' and p[0] > 1}
         rim = min(y for _, y in glass)
-        result.append({p: 'H' if p in glass and p[1] == rim else c for p, c in pixels.items() if c != 'Y' or p in glass})
+        mascot = {(x, y + 1): c for (x, y), c in pixels.items() if c != 'Y'}
+        # What the glass was covering and no longer does: the belly, and on the last row the foot in front.
+        bared = {(x, y + 1) for x, y in glass if y + 1 < HEIGHT and (x in front if y + 2 == HEIGHT else x >= min(front))}
+        result.append(mascot | dict.fromkeys(bared, 'C') | {p: 'H' if p[1] == rim else 'Y' for p in glass})
     return result
 
 

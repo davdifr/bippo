@@ -63,7 +63,7 @@ GLASS = 'HHHH\nYYYY\nYYYY\nYYYY\nYYYY'
 CUP = 'HHHHH\n.TTT.\n.HHH.\n.TTT.\n.TTT.'
 PUFFS = ('..I\n.II', '..II\nIIII\n.III', '..I..\nI...I\n.....\n.I.I')
 TOP = 2  # the row of the top of its head, when it stands
-BEHIND = {'ball', 'book', 'coffee', 'game', 'drawing', 'drink'}  # where it stands one pixel further back than the object
+BEHIND = {'ball', 'book', 'coffee', 'game', 'drawing'}  # where it stands one pixel further back than the object
 
 
 def put(drawing, x0=0, y0=0):
@@ -109,7 +109,8 @@ def coffee(n):
 
 
 def drink(n):
-    return behind(eyes='high' if n else 'open') | put(GLASS, *((3, 9), (4, 8), (5, 8))[n])
+    """Feet on the ground, as when it walks in and off again: lifted, the glass would leave it in mid-air."""
+    return standing(eyes='high' if n else 'open') | put(GLASS, *((3, 9), (4, 8), (5, 8))[n])
 
 
 def walk(n):
