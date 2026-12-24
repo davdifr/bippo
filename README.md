@@ -20,7 +20,7 @@ Non sostituisce il badge e non parla con il sistema dell'azienda: è un promemor
 - **Ti dice quando uscire.** Dall'entrata calcola l'ora di uscita, anche se il venerdì fai meno ore, avvisa poco prima e insiste
   con garbo finché non rispondi. Se serve si rimanda di 15 minuti, mezz'ora o un'ora.
 - **Se ne accorge se te ne vai.** Lasci la sede senza timbrare? Te lo chiede, e propone l'ora giusta.
-- **Ti avvisa all'arrivo.** Riconosce quando sei in sede e chiede se hai timbrato.
+- **Ti avvisa all'arrivo.** Riconosce quando sei in sede e chiede se hai timbrato. Se rispondi tardi, scegli tra l'ora di arrivo e adesso.
 - **Conosce lo smart working.** Se al mattino non risulta nessuna entrata, chiede se oggi lavori da casa.
 - **Rispetta ferie e permessi.** Legge ferie e PAR dal calendario del telefono e conosce i festivi italiani: in quei giorni non disturba.
 - **Conta le ore.** Totali di settimana e mese, saldo e contatore delle ore in più o da recuperare. Ogni giorno si può correggere.
@@ -38,15 +38,26 @@ non c'è niente da fare lascia il posto alla mascotte. Nasce 4×1 o 2×2 e si ri
 <img src="images/widget.png" width="760" alt="Il widget durante il lavoro, all’ora di uscita, di notte e la sera">
 </div>
 
+All'uscita basta un tocco: la mascotte festeggia, trova la [pepita](#le-pepite) della giornata e cadono i coriandoli.
+
+<div align="center">
+<img src="images/uscita.gif" width="560" alt="Un tocco su Uscita nel widget: la pepita sale davanti alla mascotte, si ferma sopra la testa accanto a «+1» e poi cadono i coriandoli">
+</div>
+
 ## Bere un po' d'acqua
 
 Un secondo widget, **Area caffè**, sta accanto al primo. Quando è ora di bere la mascotte lascia a terra quello che ha in mano,
 dal computer alla palla, passa da un widget all'altro e aspetta vicino al boccione: segni il bicchiere e torna a quello che stava
-facendo. Il widget dice sempre a che ora tocca al prossimo bicchiere: se ne bevi due di fila, quelli che restano si distribuiscono sul
-resto della giornata. Intanto a terra qualcosa si muove: la tazza fuma, sul libro si posa una farfalla. Se la ignori se ne va da sola dopo 20 minuti.
-Il cielo segue il sole: venti minuti di tramonto, venti di crepuscolo e poi la notte, e al contrario all'alba.
-Dopo il tramonto la stanza è buia: la luce si accende quando la mascotte entra e si spegne quando è uscita.
-Il boccione scende a ogni bicchiere, è quasi vuoto quando raggiungi l'obiettivo e il giorno dopo è di nuovo pieno.
+facendo. Se la ignori se ne va da sola dopo 20 minuti.
+
+<div align="center">
+<img src="images/area-caffe.gif" width="560" alt="Di sera la mascotte posa il libro, passa nell’area caffè, dove si accende la luce, beve e torna a leggere">
+</div>
+
+- **Dice a che ora tocca al prossimo bicchiere.** Se ne bevi due di fila, quelli che restano si distribuiscono sul resto della giornata.
+- **Il boccione scende a ogni bicchiere.** È quasi vuoto quando raggiungi l'obiettivo e il giorno dopo è di nuovo pieno.
+- **La luce si accende quando serve.** Dopo il tramonto la stanza è buia, finché la mascotte non entra.
+- **Intanto a terra qualcosa si muove.** La tazza fuma, sul libro si posa una farfalla.
 
 Il promemoria è silenzioso e spento finché non lo attivi dalle impostazioni, dove scegli bicchieri, orari e da che lato sta l'area
 caffè. Senza il secondo widget restano la notifica e il conteggio in Oggi.
@@ -55,10 +66,17 @@ caffè. Senza il secondo widget restano la notifica e il conteggio in Oggi.
 
 Un pizzico di gioco per rendere più simpatica una cosa noiosa. Al lavoro mette il casco, a pranzo si concede hamburger e bibita
 (orario modificabile), all'uscita festeggia, poi passa a palla, caffè, libro, videogioco, disegno o musica, cambiando ogni 45
-minuti. Alle dieci di sera va a dormire. Dietro di lei il cielo segue alba e tramonto.
+minuti. Alle dieci di sera va a dormire.
 
 <div align="center">
 <img src="images/mascot.png" width="600" alt="Tutte le pose della mascotte">
+</div>
+
+Il cielo dietro di lei segue il sole: venti minuti di tramonto, venti di crepuscolo e poi la notte, e al contrario all'alba. Anche
+l'area caffè cambia luce, e dalla finestra si vede lo stesso cielo:
+
+<div align="center">
+<img src="images/cieli.png" width="760" alt="La mascotte e l’area caffè di giorno, al tramonto, al crepuscolo e di notte">
 </div>
 
 Ognuno ha la sua: al primo avvio Bippo ne sorteggia una tra novantasei, diverse per colore, segni e forma, e da lì in poi resta
@@ -82,7 +100,7 @@ Toccala e risponde con due saltelli. Ma se dorme, meglio lasciarla stare (il pol
 
 ## Le pepite
 
-Mentre lavori la mascotte scava, e a giornata conclusa trova una pepita. Con le pepite si prendono piccoli oggetti animati che le
+Mentre lavori la mascotte scava, e a giornata conclusa trova una pepita: all'uscita la vedi, con il suo «+1», nell'app e nel widget. Con le pepite si prendono piccoli oggetti animati che le
 tengono compagnia nell'app. La collezione si apre dal pulsante accanto alla data.
 
 <div align="center">
