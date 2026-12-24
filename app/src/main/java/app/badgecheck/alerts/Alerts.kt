@@ -25,7 +25,10 @@ import java.time.ZoneId
 private const val EXIT_CHANNEL = "uscita"
 private const val HEADS_UP_CHANNEL = "preavviso"
 private const val ENTRY_CHANNEL = "ingresso"
-private const val WATER_CHANNEL = "acqua"
+private const val WATER_CHANNEL = "bere"
+
+/** The first one was silent, and Android never lets an app make a channel louder: it needs a new one. */
+private const val SILENT_WATER_CHANNEL = "acqua"
 private const val LATE_ID = 100
 private const val WATER_ID = 101
 private const val MOOD_WINDOW_MS = 10 * 60_000L
@@ -65,10 +68,11 @@ class Alerts(private val context: Context) {
                 NotificationChannel(ENTRY_CHANNEL, "Avviso di ingresso", NotificationManager.IMPORTANCE_HIGH),
                 NotificationChannel(EXIT_CHANNEL, "Avviso di uscita", NotificationManager.IMPORTANCE_HIGH),
                 NotificationChannel(HEADS_UP_CHANNEL, "Preavviso e promemoria", NotificationManager.IMPORTANCE_DEFAULT),
-                // No sound: it comes several times a day.
-                NotificationChannel(WATER_CHANNEL, "Promemoria per bere", NotificationManager.IMPORTANCE_LOW),
+                // Heard, like the other reminders, but it does not come over what is on screen: it comes several times a day.
+                NotificationChannel(WATER_CHANNEL, "Promemoria per bere", NotificationManager.IMPORTANCE_DEFAULT),
             ),
         )
+        deleteNotificationChannel(SILENT_WATER_CHANNEL)
     }
 
     /** The mascot can wait, unless [onTime]: it does not wake the phone, it updates when the screen comes back on. */
@@ -82,10 +86,17 @@ class Alerts(private val context: Context) {
         }
     }
 
-    /** Like the mood, it does not wake the phone: the mascot sets off when someone is there to see it. Null turns it off. */
-    fun scheduleWater(moment: LocalDateTime?) {
+    /**
+     * Null turns it off. If then it [asks] to drink the phone is woken as for the working day, or the reminder would only
+     * come once the screen is back on. Otherwise, like the mood, it waits for someone to be there to see it.
+     */
+    fun scheduleWater(moment: LocalDateTime?, asks: Boolean) {
         val intent = pendingIntent(AlertsReceiver.WATER)
-        if (moment == null) alarms.cancel(intent) else alarms.setWindow(AlarmManager.RTC, epochMillis(moment), MOOD_WINDOW_MS, intent)
+        when {
+            moment == null -> alarms.cancel(intent)
+            asks -> alarms.wakeUpAt(epochMillis(moment), intent)
+            else -> alarms.setWindow(AlarmManager.RTC, epochMillis(moment), MOOD_WINDOW_MS, intent)
+        }
     }
 
     fun showWater(glasses: Int, goal: Int) = publish(

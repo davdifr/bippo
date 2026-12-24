@@ -59,8 +59,9 @@ facendo. Se la ignori se ne va da sola dopo 20 minuti.
 - **La luce si accende quando serve.** Dopo il tramonto la stanza è buia, finché la mascotte non entra.
 - **Intanto a terra qualcosa si muove.** La tazza fuma, sul libro si posa una farfalla.
 
-Il promemoria è silenzioso e spento finché non lo attivi dalle impostazioni, dove scegli bicchieri, orari e da che lato sta l'area
-caffè. Senza il secondo widget restano la notifica e il conteggio in Oggi.
+Il promemoria è spento finché non lo attivi dalle impostazioni, dove scegli bicchieri, orari e da che lato sta l'area caffè.
+All'ora giusta arriva una notifica, anche a schermo spento, con il suono degli altri promemoria. Senza il secondo widget restano
+la notifica e il conteggio in Oggi.
 
 ## La mascotte
 

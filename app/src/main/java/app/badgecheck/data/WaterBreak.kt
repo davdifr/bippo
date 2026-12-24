@@ -119,24 +119,26 @@ class WaterBreak(
         }
         val waiting = next != null && !busy && reminder.isWaiting(today, now)
         if (waiting) restore(prefs) else move(prefs, Trip::giveUp)
-        schedule(
-            when {
-                // Turned off nobody asks, but the break room says when the next glass is: at that time it has to change.
-                next == null -> nextDrink(today, reminder, now, prefs.copy(water = true))?.let { due ->
-                    if (due > now) due else now.toLocalDate().atTime(prefs.waterEnd)
-                }?.takeIf { it > now && context.hasBreakRoom() }
-                next <= now -> now.plusMinutes(BUSY_MINUTES)
-                waiting -> minOf(next, reminder.asked!!.plusMinutes(WAIT_MINUTES))
-                else -> next
-            },
-            now,
-        )
+        val moment = when {
+            // Turned off nobody asks, but the break room says when the next glass is: at that time it has to change.
+            next == null -> nextDrink(today, reminder, now, prefs.copy(water = true))?.let { due ->
+                if (due > now) due else now.toLocalDate().atTime(prefs.waterEnd)
+            }?.takeIf { it > now && context.hasBreakRoom() }
+            next <= now -> now.plusMinutes(BUSY_MINUTES)
+            waiting -> minOf(next, reminder.asked!!.plusMinutes(WAIT_MINUTES))
+            else -> next
+        }
+        // Then the reminder is due, or due again once the clocking out is done.
+        schedule(moment, now, asks = next != null && moment != null && moment >= next)
     }
 
-    /** During a trip it also comes back soon after: if Android closed the app halfway, the widgets would stay as they were. */
-    private fun schedule(moment: LocalDateTime?, now: LocalDateTime) {
+    /**
+     * During a trip it also comes back soon after: if Android closed the app halfway, the widgets would stay as they were.
+     * [asks]: at that [moment] the reminder comes, so the phone has to wake up for it.
+     */
+    private fun schedule(moment: LocalDateTime?, now: LocalDateTime, asks: Boolean = false) {
         val check = now.plusMinutes(CHECK_MINUTES).takeIf { synchronized(lock) { walking } }
-        alerts.scheduleWater(listOfNotNull(moment, check).minOrNull())
+        alerts.scheduleWater(listOfNotNull(moment, check).minOrNull(), asks && (check == null || moment!! <= check))
     }
 
     /** After the app was closed: it was next to the cooler, and there it is again, without walking. */
