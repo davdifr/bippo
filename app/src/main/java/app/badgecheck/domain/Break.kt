@@ -46,7 +46,10 @@ enum class BreakStep {
  * [breakRoom] is null without the break room widget: the mascot stays at its desk and drinks there. It is the same for a
  * whole trip, even if the setting changes in the meantime.
  */
-data class Break(val step: BreakStep = BreakStep.OFFICE, val breakRoom: Side? = null)
+data class Break(val step: BreakStep = BreakStep.OFFICE, val breakRoom: Side? = null) {
+    /** Someone is in the break room: after dark the light is on. */
+    val inBreakRoom: Boolean get() = breakRoom != null && !step.inOffice
+}
 
 private val THERE = listOf(BreakStep.LEAVING, BreakStep.ARRIVING)
 private val BACK = listOf(BreakStep.GOING_BACK, BreakStep.COMING_BACK, BreakStep.OFFICE)

@@ -17,6 +17,14 @@ class BreakTest {
     }
 
     @Test
+    fun `someone is in the break room from coming in to going out`() {
+        val inside = listOf(BreakStep.ARRIVING, BreakStep.WAITING, BreakStep.DRINKING, BreakStep.CHEERING, BreakStep.GOING_BACK)
+        assertEquals(inside, BreakStep.entries.filter { Break(it, Side.LEFT).inBreakRoom })
+        // Without the widget it drinks at its desk.
+        assertTrue(!Break(BreakStep.DRINKING).inBreakRoom)
+    }
+
+    @Test
     fun `only stands still at the desk and next to the cooler`() = Side.entries.forEach { side ->
         BreakStep.entries.forEach { assertEquals(it.isStill, it.seconds(side) == null) }
     }

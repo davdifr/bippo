@@ -77,8 +77,26 @@ FERN = ('...g...', '.g.g.g.', 'g.ggG.g', '.ggGgG.', 'g.gGG.G', '..gGG..', '.eeee
 ROOM = ((COOLER, 2, 0), (COFFEE_CORNER, 11, 0), (SNACKS, 23, 0), (DRINKS, 37, 0), (WINDOW, 54, 11), (TABLE, 53, 0), (FERN, 74, 0), (FERN, 101, 0), (TABLE, 114, 0))
 ROOM_TINTS = dict(b='7cc4ee', c='bfe6fa', B='3f7cf0', D='2f5fc0', e='f3efff', E='cfc8e6', r='f0563a', R='b93c26', M='5a576e', k='1b1838', y='ffc845',
                   w='fff1c2', t='d9a878', T='b98556', m='a9a7b8', g='3f9f4f', G='2c7a3d', o='f0893a', p='b79bf5')
-# Wall, its lower band, skirting, and the two tiles of the floor: light and dark theme. At night the things are a little dimmer.
-ROOM_WALLS = (('e2f0ea', 'cfe4dc', 'b3cfc5', 'd8cdbf', 'c9bcab'), ('252a48', '2b3153', '3a4168', '4a4560', '403b55'))
+# Wall, its lower band, skirting, and the two tiles of the floor: light and dark theme. By day the light comes from outside,
+# after sunset from the lamps, if someone is there. With the dark theme the things are a little dimmer.
+ROOM_WALLS = dict(
+    day=(('e2f0ea', 'cfe4dc', 'b3cfc5', 'd8cdbf', 'c9bcab'), ('252a48', '2b3153', '3a4168', '4a4560', '403b55')),
+    lit=(('f6e7c6', 'ecd8b0', 'd2ba90', 'd8c39f', 'c6ae87'), ('4a3b4a', '503f4a', '655052', '705a55', '624e4d')),
+    night=(('262b52', '222648', '1b1e3c', '2b2c4c', '242542'), ('14172f', '111429', '0c0e20', '1a1b33', '151629')),
+)
+LAMP = ('.....m.....',) * 8 + ('....mmm....', '..mmmmmmm..', '.mmmmmmmmm.', '...EEEEE...')
+ROOM_LAMPS = range(17, 200, 29)
+# The digits are the colours of the evening sky: background, moon and stars.
+NIGHT_WINDOW = ('wwwwwwwwwwwwwww', 'w000000w000000w', 'w030000w002200w', 'w000000w022000w', 'w000030w022000w', 'w000000w002200w', 'w030000w000000w', 'wwwwwwwwwwwwwww')
+# Frames as (light, led, neon), and how the room goes from one to the next, in milliseconds. Dark: the led of the coffee blinks
+# and now and then a neon fails. The last frame of the switches stays on.
+ROOM_FRAMES = dict(room=[('day', True, True)], room_lit=[('lit', True, True)],
+                   room_night=[('night', True, True), ('night', False, True), ('night', True, False)])
+ROOM_MOTIONS = dict(
+    night=[('room_night_0', 2600), ('room_night_1', 500)] * 3 + [('room_night_0', 900), ('room_night_2', 90), ('room_night_0', 120), ('room_night_2', 60)],
+    on=[('room_night_0', 450), ('room_lit_0', 80), ('room_night_0', 150), ('room_lit_0', 60), ('room_night_0', 90), ('room_lit_0', 1000)],
+    off=[('room_lit_0', 500), ('room_night_0', 1000)],
+)
 ROOM_DIM = 0.14
 # The states that leave something on the ground (the octopus has the same things, but wider headphones), and the row where the paws begin: above are eyes and what is worn.
 LEFT_BEHIND, HELD = 'work lunch ball coffee book game drawing headphones headphones_octopus'.split(), 9
@@ -422,14 +440,46 @@ def confetti():
     return frames
 
 
-def room():
-    """The break room, as wide as the panorama: the widget cuts off its right."""
-    ground = SKY_HEIGHT - 2
-    pixels = {(x, y): '4' if y >= ground and (x // 4 + y - ground) % 2 else '3' if y >= ground else '2' if y == ground - 1 else '1' if y >= ground - 9 else '0'
+def room(light, theme, led=True, neon=True):
+    """The break room, as wide as the panorama: the widget cuts off its right. Already in its colours, for a [light] and a theme.
+    In the dark only what has a light of its own shows: the machines, unless [neon] is failing, and the [led] of the coffee."""
+    ground, walls, sky = SKY_HEIGHT - 2, ROOM_WALLS[light][theme], SKY_TINTS['evening'][theme]
+    pixels = {(x, y): walls[4 if y >= ground and (x // 4 + y - ground) % 2 else 3 if y >= ground else 2 if y == ground - 1 else 1 if y >= ground - 9 else 0]
               for x in range(PANORAMA) for y in range(SKY_HEIGHT)}
+    if light == 'lit':
+        # The cones never touch: where two met, the wall between them would look like a stain.
+        for lamp in ROOM_LAMPS:
+            for y in range(len(LAMP), SKY_HEIGHT):
+                half = min(4 + (y - len(LAMP)) * 2 // 3, 11)
+                for x in range(lamp - half, min(lamp + half + 1, PANORAMA)):
+                    pixels[x, y] = mix(pixels[x, y], ('fff0b8', 'ffb45e')[theme], (0.5, 0.16)[theme])
+    if light == 'night':
+        for left, glow in ((23, 'ffb08a'), (37, '8fd0ff')):
+            for x, y in pixels:
+                far = max(left - x, x - left - 11, 17 - y, 0)
+                if far < 4 and (neon or left == 23):
+                    pixels[x, y] = mix(pixels[x, y], glow, (0.2, 0.13, 0.08, 0.04)[far])
+
+    def shines(shape, x, y, c):
+        if shape is SNACKS:
+            return y == 1 and 1 <= x <= 9 or 3 <= y <= 11 and 1 <= x <= 8
+        return shape is DRINKS and neon and 1 <= y <= 9 and 1 <= x <= 8 or shape is COFFEE_CORNER and led and c in 'yr'
+
+    def tint(c, shining=False):
+        color = mix(ROOM_TINTS[c], LIGHT['K'], 0 if light == 'lit' else ROOM_DIM * theme)
+        return mix(color, ('1f2347', '12152c')[theme], 0.68) if light == 'night' and not shining else color
+
     for shape, left, above in ROOM:
         top = ground + BELOW - len(shape) - above
-        pixels |= {(left + x, top + y): c for y, row in enumerate(shape) for x, c in enumerate(row) if c != '.'}
+        for y, row in enumerate(NIGHT_WINDOW if shape is WINDOW and light != 'day' else shape):
+            for x, c in enumerate(row):
+                if c != '.':
+                    pixels[left + x, top + y] = sky[int(c)] if c.isdigit() else tint(c, shines(shape, x, y, c))
+    for lamp in ROOM_LAMPS:
+        for y, row in enumerate(LAMP):
+            for x, c in enumerate(row):
+                if c != '.':
+                    pixels[lamp - len(row) // 2 + x, y] = 'fff6c8' if c == 'E' and light == 'lit' else tint(c)
     return pixels
 
 
@@ -714,12 +764,22 @@ def resources(res):
             f'<animation-list xmlns:android="http://schemas.android.com/apk/res/android"\n    android:oneshot="false">\n{items}\n</animation-list>\n')
         (res / 'layout' / f'mascot_left_motion_{state}.xml').write_text(animation(f'mascot_left_motion_{state}'))
     for i, folder in enumerate(('drawable-nodpi', 'drawable-night-nodpi')):
-        things = {c: mix(t, LIGHT['K'], ROOM_DIM * i) for c, t in ROOM_TINTS.items()}
-        png(res / folder / 'room_0.png', [rows(room(), things | {str(n): t for n, t in enumerate(ROOM_WALLS[i])}, width=PANORAMA, height=SKY_HEIGHT)])
+        for name, frames in ROOM_FRAMES.items():
+            for n, frame in enumerate(frames):
+                pixels = room(frame[0], i, *frame[1:])
+                png(res / folder / f'{name}_{n}.png', [rows(pixels, {t: t for t in pixels.values()}, width=PANORAMA, height=SKY_HEIGHT)])
         for state in LEFT_BEHIND:
             for n, pixels in enumerate(left_frames[state]):
                 png(res / folder / f'mascot_left_{state}_{n}.png', [rows(pixels, colors_of(state)[i] | LEFT_TINTS[i])])
-    (res / 'drawable' / 'room.xml').write_text(still('room_0'))
+    for name in ROOM_FRAMES:
+        (res / 'drawable' / f'{name}.xml').write_text(still(f'{name}_0'))
+    for name, steps in ROOM_MOTIONS.items():
+        items = '\n'.join(f'''    <item android:duration="{ms}">
+        {bitmap(frame)}
+    </item>''' for frame, ms in steps)
+        (res / 'drawable' / f'room_motion_{name}.xml').write_text(HEADER.format('The lights of the break room.') +
+            f'<animation-list xmlns:android="http://schemas.android.com/apk/res/android"\n    android:oneshot="{str(name != "night").lower()}">\n{items}\n</animation-list>\n')
+        (res / 'layout' / f'room_motion_{name}.xml').write_text(animation(f'room_motion_{name}'))
     for state in LEFT_BEHIND:
         (res / 'drawable' / f'mascot_left_{state}.xml').write_text(still(f'mascot_left_{state}_0'))
     mascot(res, all_poses, octopuses)

@@ -3,6 +3,7 @@ package app.badgecheck.widget
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -20,6 +21,7 @@ import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
@@ -51,6 +53,7 @@ import app.badgecheck.domain.BreakStep
 import app.badgecheck.domain.MascotLook
 import app.badgecheck.domain.NextGlass
 import app.badgecheck.domain.glassCount
+import app.badgecheck.domain.isDark
 import app.badgecheck.domain.nextGlass
 import app.badgecheck.domain.text
 import app.badgecheck.ui.MainActivity
@@ -79,7 +82,7 @@ class CoffeeWidget : GlanceAppWidget() {
             val glasses = remember(today) { water.observe(today) }.collectAsState(initialGlasses).value.filter { it.date == today }
             val prefs by settings.flow.collectAsState(initialPrefs)
             val reminder by settings.waterReminder.collectAsState(initialReminder)
-            CoffeeContent(state, glasses.size, prefs.waterGoal, nextGlass(glasses, reminder, now, prefs), prefs.mascot ?: MascotLook.ORIGINAL, context.animationsEnabled)
+            CoffeeContent(state, glasses.size, prefs.waterGoal, nextGlass(glasses, reminder, now, prefs), isDark(now), prefs.mascot ?: MascotLook.ORIGINAL, context.animationsEnabled)
         }
     }
 }
@@ -88,7 +91,7 @@ class CoffeeWidget : GlanceAppWidget() {
 private const val BESIDE_COOLER = 9
 
 @Composable
-internal fun CoffeeContent(state: Break, glasses: Int, goal: Int, next: NextGlass, look: MascotLook, animated: Boolean) {
+internal fun CoffeeContent(state: Break, glasses: Int, goal: Int, next: NextGlass, isDark: Boolean, look: MascotLook, animated: Boolean) {
     val space = LocalSize.current
     val beside = space.width >= WidgetFormats.EXPANDED.width
     val padding = if (beside) 18.dp else 14.dp
@@ -122,7 +125,7 @@ internal fun CoffeeContent(state: Break, glasses: Int, goal: Int, next: NextGlas
         }
     }
 
-    Fresh(listOf(state, glasses, goal, next, look, animated, space, fontScale)) {
+    Fresh(listOf(state, glasses, goal, next, isDark, look, animated, space, fontScale)) {
         Column(
             GlanceModifier.fillMaxSize().appWidgetBackground().cornerRadius(android.R.dimen.system_app_widget_background_radius).background(WidgetColors.backdrop)
                 .clickable(actionStartActivity<MainActivity>(actionParametersOf(SCREEN to Screen.TODAY.name))),
@@ -130,7 +133,7 @@ internal fun CoffeeContent(state: Break, glasses: Int, goal: Int, next: NextGlas
         ) {
             if (pixel >= SMALLEST_PIXEL) {
                 val density = LocalContext.current.resources.displayMetrics.density
-                Room(state, look, animated, (floor(pixel.value * density) / density).dp, GlanceModifier.fillMaxWidth().defaultWeight())
+                Room(state, isDark, look, animated, (floor(pixel.value * density) / density).dp, GlanceModifier.fillMaxWidth().defaultWeight())
             }
             Column(GlanceModifier.fillMaxWidth().padding(padding, 4.dp, padding, padding)) {
                 if (beside) {
@@ -154,7 +157,7 @@ private fun Title(text: String, color: ColorProvider = WidgetColors.text) =
 
 /** Left to right: cooler, coffee, snacks, drinks. The mascot stops next to the cooler; without animations it is simply there. */
 @Composable
-private fun Room(state: Break, look: MascotLook, animated: Boolean, pixel: Dp, modifier: GlanceModifier) {
+private fun Room(state: Break, isDark: Boolean, look: MascotLook, animated: Boolean, pixel: Dp, modifier: GlanceModifier) {
     val step = state.step
     val height = pixel * MASCOT_HEIGHT
 
@@ -166,7 +169,18 @@ private fun Room(state: Break, look: MascotLook, animated: Boolean, pixel: Dp, m
     @Composable
     fun Figure(art: Int, still: Int) = Place(BESIDE_COOLER) { MascotFigure(look, if (animated) art else still, animated, height) }
     Box(modifier, contentAlignment = Alignment.BottomStart) {
-        Image(ImageProvider(R.drawable.room), "Area caffè", GlanceModifier.size(pixel * PANORAMA, pixel * SKY_HEIGHT), ContentScale.FillBounds)
+        val size = GlanceModifier.size(pixel * PANORAMA, pixel * SKY_HEIGHT)
+        val background = if (!isDark) R.drawable.room else if (state.inBreakRoom) R.drawable.room_lit else R.drawable.room_night
+        Image(ImageProvider(background), "Area caffè", size, ContentScale.FillBounds)
+        // After dark the light goes on when the mascot comes in, and off once it has left.
+        val lights = when {
+            !isDark || !animated -> null
+            step == BreakStep.ARRIVING -> R.layout.room_motion_on
+            step == BreakStep.COMING_BACK && state.breakRoom != null -> R.layout.room_motion_off
+            state.inBreakRoom -> null
+            else -> R.layout.room_motion_night
+        }
+        if (lights != null) AndroidRemoteViews(RemoteViews(LocalContext.current.packageName, lights), size)
         when (step) {
             BreakStep.WAITING -> Figure(R.array.mascot_greeting_layouts, R.array.mascot_greeting_0)
             BreakStep.DRINKING -> if (state.breakRoom != null) Place(BESIDE_COOLER) { DrinkingMascot(look, animated, height) }
