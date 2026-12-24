@@ -4,4 +4,6 @@
     <string name="widget_name_row">Bippo 4×1</string>
     <string name="widget_description">Quadrato: stato e tasti uno sotto l’altro</string>
     <string name="widget_description_row">Una riga: stato a sinistra, tasti a destra</string>
+    <string name="widget_name_coffee">Bippo area caffè</string>
+    <string name="widget_description_coffee">Bippo ci va quando è ora di bere</string>
 </resources>

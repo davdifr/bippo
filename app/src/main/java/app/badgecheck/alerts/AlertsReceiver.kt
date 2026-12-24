@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import app.badgecheck.badgeApp
 import app.badgecheck.domain.BadgeAction
 import app.badgecheck.duringBackup
 import app.badgecheck.runInBackground
@@ -32,7 +33,9 @@ class AlertsReceiver : BroadcastReceiver() {
         runInBackground(context) {
             when {
                 name == ALARM -> onAlarm()
-                name == MOOD -> sync()
+                name == MOOD || name == WATER -> sync()
+                name == WATER_DRUNK -> context.badgeApp.water.drink()
+                name == WATER_LATER -> context.badgeApp.water.later()
                 name == STILL_WORKING -> Alerts(context).cancelAllExcept(null)
                 action != null -> record(action)
                 question != null -> Alerts(context).showSnoozeOptions(question)
@@ -43,6 +46,9 @@ class AlertsReceiver : BroadcastReceiver() {
     companion object {
         const val ALARM = "alarm"
         const val MOOD = "mood"
+        const val WATER = "water"
+        const val WATER_DRUNK = "water_drunk"
+        const val WATER_LATER = "water_later"
         const val STILL_WORKING = "still_working"
     }
 }

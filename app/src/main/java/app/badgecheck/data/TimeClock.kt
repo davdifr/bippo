@@ -19,6 +19,7 @@ import app.badgecheck.domain.Perimeter
 import app.badgecheck.domain.WorkMode
 import app.badgecheck.domain.Workday
 import app.badgecheck.domain.absence
+import app.badgecheck.domain.alertOngoing
 import app.badgecheck.domain.absences
 import app.badgecheck.domain.applyAction
 import app.badgecheck.domain.applyEdit
@@ -39,6 +40,7 @@ import app.badgecheck.domain.selectedCalendar
 import app.badgecheck.domain.withLeave
 import app.badgecheck.office.OfficeGeofence
 import app.badgecheck.widget.BadgeWidget
+import app.badgecheck.widget.CoffeeWidget
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineScope
@@ -48,6 +50,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -65,6 +68,7 @@ class TimeClock(
     private val calendar: CalendarReader,
     private val alerts: Alerts,
     private val geofence: OfficeGeofence,
+    private val water: WaterBreak,
     private val scope: CoroutineScope,
 ) {
     /** Keeps two syncs at once from leaving the older alarm in place. */
@@ -111,7 +115,7 @@ class TimeClock(
     val firstDay: Flow<LocalDate?> = db.workdays().all().map { days -> days.minOfOrNull { it.date } }
 
     /** The nuggets found up to [today]. */
-    fun mine(today: LocalDate): Flow<Mine> = db.workdays().all().map { mine(it, today) }
+    fun mine(today: LocalDate): Flow<Mine> = combine(db.workdays().all(), db.glasses().all()) { days, glasses -> mine(days, today, glasses) }
 
     /** Only the app shows them: the widget does not need to know. */
     suspend fun buy(decoration: Decoration) {
@@ -217,6 +221,7 @@ class TimeClock(
         val before = settings.read()
         val after = settings.edit(edit)
         if (before.office != after.office || before.radius != after.radius) geofence.activate(after)
+        if (after.water && !before.water) water.onTurnedOn(after)
         sync()
     }
 
@@ -267,8 +272,10 @@ class TimeClock(
         val mood = mood(workday, now, prefs, party.value)
         // The party also ends on its own: the alarm is for when Android has closed the app in the meantime.
         alerts.scheduleMood(nextMoodChange(now, mood, prefs), onTime = mood == Mood.PARTY)
+        water.sync(prefs, busy = workday?.alertOngoing(now) == true)
         refreshNow()
         BadgeWidget().updateAll(context)
+        CoffeeWidget().updateAll(context)
     }
 
     private suspend fun absenceOn(date: LocalDate, prefs: AppSettings): Absence? =

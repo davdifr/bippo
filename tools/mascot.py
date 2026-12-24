@@ -21,7 +21,7 @@ LIGHT = dict(C='a797f2', K='1b1838', Y='ffc845', N='5d6080', H='f3efff', R='f056
 DARK = LIGHT | dict(C='b5a7f7', N='7d80a3', R='ff6f52')
 # In SpriteCook's artwork every accessory is yellow: these three get their own colour, for light and dark theme.
 # Pink is not used: in the app it means clock-out.
-ACCESSORIES = dict(ball=('f0563a', 'ff6f52'), book=('2f62c9', '3f7cf0'), game=('3f9f4f', '5cc26c'))
+ACCESSORIES = dict(ball=('f0563a', 'ff6f52'), book=('2f62c9', '3f7cf0'), game=('3f9f4f', '5cc26c'), drink=('7cc4ee', '7cc4ee'))
 
 # The good frames of each sheet: poses are numbered in this order.
 SHEETS = dict(greeting=(0, 2, 3, 5), work=(0, 1, 3), ball=(0, 1, 2, 4), book=(0, 1, 2, 3, 6),
@@ -42,6 +42,9 @@ STATES = dict(
     coffee='0:2400 1:160 2:1500 1:160 0:2200 1:160 2:1200 1:160',
     game='0:700 1:400 3:400 4:400 1:400 3:400 5:300 0:600 1:400 4:400 0:1400 2:260 1:900',
     lunch='0:1800 1:420 2:260 3:260 2:260 3:260 2:1100 4:420 5:260 6:260 5:260 6:260 5:900 7:1500 5:1800',
+    walk='0:130 1:130 2:130 3:130',
+    walk_right='0:130 1:130 2:130 3:130',
+    drink='0:700 1:160 2:1300 1:160 0:500 1:160 2:1100 1:160',
     drawing='0:1300 1:500 2:700 5:220 2:600 3:500 4:2800 0:300',
     party='0:260 1:70 2:150 1:70 0:200 1:70 2:150 1:70 0:900',
     night='0:1600 1:1600 0:1600 1:1200 2:500',
@@ -55,6 +58,34 @@ BURGERS = (('.BBBBB.', 'BSBBSBB', 'GGGGGGG', 'MYYMMYM', '.BBBBB.'),
            ('.BB', 'BS', 'GG', 'MYY', '.BB'))
 DRINK = ('..T..', '..T..', 'HHHHH', '.TTT.', '.HHH.', '.TTT.', '.TTT.')
 SIP = ('TTT...', '.HHHHH', '..TTT.', '..HHH.', '..TTT.')
+
+# The break room of the water reminder. One character per pixel, with the colours of ROOM_TINTS: the dot is empty.
+COOLER = ('..bbbb..', '.cbbbbB.', '.cbbbbB.', '.cbbbbB.', '.cbbbbB.', '.cbbbbB.', '..bbbB..', 'eeeeeeeE', 'eeeeeeeE', 'eBBeerrE', 'eBeeereE',
+          'eMMMMMME', 'eeeeeeeE', 'eeeeeeeE', 'eeeeeeeE', 'eeeeeeeE', 'M......M')
+COFFEE_CORNER = ('.MMMMMM....', '.MkkkkM....', '.MkykrM....', '.MMMMMM....', '.M..k.M....', '.M....M.e..', '.M.ee.M.ee.', '.MMMMMM.ee.', 'wwwwwwwwwww',
+                 'ttttttttttt', 'tttttTttttt', 'tttttTttttt', 'ttwttTttwtt', 'tttttTttttt', 'tttttTttttt', 'TTTTTTTTTTT')
+SNACKS = ('rrrrrrrrrrrR', 'rwwwwwwwwwrR', 'rrrrrrrrrrrR', 'rkkkkkkkkrrR', 'rkykgkokkreR', 'rkykgkokkrrR', 'rmmmmmmmmrkR', 'rkokbkykkrkR', 'rkokbkykkrkR', 'rmmmmmmmmrrR',
+          'rkgkykpkkrrR', 'rkgkykpkkryR', 'rmmmmmmmmrrR', 'rrrrrrrrrrrR', 'rkkkkkkkkrrR', 'rkkkkkkkkrrR', 'rrrrrrrrrrrR', 'k.........k.')
+DRINKS = ('BBBBBBBBBBBD', 'BcccccccbBBD', 'BcwwccccbBeD', 'BcwrrcccbBBD', 'BccrrcccbBkD', 'BccwwcccbBkD', 'BccrrcccbBBD', 'BccrrcccbBgD', 'BccrrcccbBrD', 'BcccccccbByD',
+          'BBBBBBBBBBBD', 'BBBBBBBBBBBD', 'BBBBBBBBBBBD', 'BkkkkkkkkBBD', 'BkkkkkkkkBBD', 'BBBBBBBBBBBD', 'BBBBBBBBBBBD', 'k.........k.')
+WINDOW = ('wwwwwwwwwwwwwww', 'wccccccwccccccw', 'wccccccwceecccw', 'wceecccweeeeccw', 'weeeeccwccccccw', 'wccccccwccccccw', 'wccccccwccccccw', 'wwwwwwwwwwwwwww')
+TABLE = ('.......ee........', '.......ee........', '...wwwwwwwwwww...', '........m........', 'ooooo...m...ooooo', '..m.....m.....m..', '..m.....m.....m..', '.mmm..mmmmm..mmm.')
+FERN = ('...g...', '.g.g.g.', 'g.ggG.g', '.ggGgG.', 'g.gGG.G', '..gGG..', '.eeeeE.', '.eeeeE.', '..eeE..', '..eeE..')
+# Where each thing stands, from the left: a 2×2 shows as far as the snacks, a 4×2 the rest.
+ROOM = ((COOLER, 2, 0), (COFFEE_CORNER, 11, 0), (SNACKS, 23, 0), (DRINKS, 37, 0), (WINDOW, 54, 11), (TABLE, 53, 0), (FERN, 74, 0), (FERN, 101, 0), (TABLE, 114, 0))
+ROOM_TINTS = dict(b='7cc4ee', c='bfe6fa', B='3f7cf0', D='2f5fc0', e='f3efff', E='cfc8e6', r='f0563a', R='b93c26', M='5a576e', k='1b1838', y='ffc845',
+                  w='fff1c2', t='d9a878', T='b98556', m='a9a7b8', g='3f9f4f', G='2c7a3d', o='f0893a', p='b79bf5')
+# Wall, its lower band, skirting, and the two tiles of the floor: light and dark theme. At night the things are a little dimmer.
+ROOM_WALLS = (('e2f0ea', 'cfe4dc', 'b3cfc5', 'd8cdbf', 'c9bcab'), ('252a48', '2b3153', '3a4168', '4a4560', '403b55'))
+ROOM_DIM = 0.14
+# The states that leave something on the ground, and the row where the paws begin: above are eyes and what is worn.
+LEFT_BEHIND, HELD = 'work lunch ball coffee book game drawing headphones'.split(), 9
+
+# What the things on the ground do on their own: one small gesture each, then a pause. The drawing stays still. One trip lasts
+# about 13 seconds: two rounds, and the mascot is back during the second pause.
+LEFT_ROUND = 7000
+# Steam, ant or note, wings: light and dark theme.
+LEFT_TINTS = (dict(W='ffffff', A='1b1838', F='f0893a'), dict(W='cfd3f5', A='f3efff', F='f0893a'))
 
 # Poses shown on their own, besides the first, which stands in for the animation when those are turned off: the reactions in Scene.kt.
 ALONE = dict(greeting=(0, 2), lunch=(0, 3), ball=(0, 2), coffee=(0, 2), game=(0, 5), drawing=(0, 5), book=(0, 4), headphones=(0, 3), annoyed=(0, 1, 2))
@@ -172,6 +203,30 @@ def lunch(coffee):
             pose(2, open_eyes), pose(2, closed_eyes), pose(2, closed_eyes, 0, SIP, 6, 8)]
 
 
+def walk(meal):
+    """Towards the left, where it looks. One foot at a time leaves the ground, and the body rises on the other."""
+    body = {p: 'C' for p, c in meal.items() if c in 'CK' and p[1] < 12} | {(x, 12): 'C' for x in range(1, 13)}
+    # What the burger and the drink were covering.
+    body |= {(x, y): 'C' for y, wide in {7: 13, 8: 14, 9: 14, 10: 15, 11: 14}.items() for x in range(y == 7, wide)}
+    body |= dict.fromkeys([(3, 7), (3, 8), (7, 7), (7, 8)], 'K')
+    stand = body | dict.fromkeys([(x, 13) for x in (2, 3, 4, 9, 10, 11)], 'C')
+
+    def step(foot):
+        return {(x, y - 1): c for (x, y), c in stand.items()} | dict.fromkeys([(x, 13) for x in foot], 'C')
+
+    return [stand, step((9, 10, 11)), stand, step((2, 3, 4))]
+
+
+def drink(coffee):
+    """The mug without its handle is a glass, with a light rim."""
+    result = []
+    for pixels in coffee:
+        glass = {p for p, c in pixels.items() if c == 'Y' and p[0] > 1}
+        rim = min(y for _, y in glass)
+        result.append({p: 'H' if p in glass and p[1] == rim else c for p, c in pixels.items() if c != 'Y' or p in glass})
+    return result
+
+
 def colors_of(state):
     """The colours of a state, for light and dark theme."""
     own = LUNCH if state == 'lunch' else [{'Y': color} for color in ACCESSORIES[state]] if state in ACCESSORIES else ({}, {})
@@ -231,6 +286,10 @@ def poses():
     result['annoyed'] = [{p: c for p, c in awake.items() if c != 'R'}, awake,
                      {(x, y - (c == 'R')): c for (x, y), c in awake.items()}]
     result['lunch'] = lunch(result['coffee'][0])
+    result['walk'] = walk(result['lunch'][0])
+    # Towards the right it is the mirror image, so the tail still trails behind.
+    result['walk_right'] = [{(WIDTH - 1 - x, y): c for (x, y), c in pixels.items()} for pixels in result['walk']]
+    result['drink'] = drink(result['coffee'])
     result['sleep'] = [{p: c for p, c in pixels.items() if c != 'Y'} for pixels in result['sleep']]
     return result
 
@@ -349,6 +408,82 @@ def confetti():
                 frame[x, y] = (n * n + n // 3) % len(CONFETTI_TINTS)
         frames.append(frame)
     return frames
+
+
+def room():
+    """The break room, as wide as the panorama: the widget cuts off its right."""
+    ground = SKY_HEIGHT - 2
+    pixels = {(x, y): '4' if y >= ground and (x // 4 + y - ground) % 2 else '3' if y >= ground else '2' if y == ground - 1 else '1' if y >= ground - 9 else '0'
+              for x in range(PANORAMA) for y in range(SKY_HEIGHT)}
+    for shape, left, above in ROOM:
+        top = ground + BELOW - len(shape) - above
+        pixels |= {(left + x, top + y): c for y, row in enumerate(shape) for x, c in enumerate(row) if c != '.'}
+    return pixels
+
+
+def left_behind(pixels):
+    """What stays on the ground when the mascot goes for a drink. The same pixels as in its paws, or they would seem to change size:
+    what it holds does not move, helmet and headphones come off the head, beside the rest if there is any."""
+    worn = {p for p, c in pixels.items() if c == 'Y' and p[1] < HELD}
+    held = {p: c for p, c in pixels.items() if c != 'C' and p not in worn and not (c == 'K' and p[1] < HELD)}
+    if not worn:
+        return held
+    right = max(x for x, _ in held) + 2 - min(x for x, _ in worn) if held else 0
+    down = HEIGHT - 1 - max(y for _, y in worn)
+    return held | {(x + right, y + down): 'Y' for x, y in worn}
+
+
+def left_motions(left):
+    """The things left behind, frame by frame, as (pixels, milliseconds). They never change size, and always end where they started."""
+    def spots(state, color, points):
+        return left[state] | dict.fromkeys(points, color)
+
+    laptop, lunch, ball, book, game = (left[state] for state in 'work lunch ball book game'.split())
+    light_off = spots('work', 'N', [p for p, c in laptop.items() if c == 'H'])
+
+    # An ant comes out from behind the drink and goes back with a crumb.
+    def ant(x, crumb=()):
+        return {(x, 13): 'A', (x + 1, 13): 'A'} | dict.fromkeys(crumb, 'B') | lunch
+
+    # Rolling only moves the highlight.
+    corner = min(x for x, _ in ball), min(y for _, y in ball)
+    shine = [(corner[0] + x, corner[1] + y) for x, y in ((1, 1), (3, 1), (3, 3), (1, 3))]
+
+    def rolled(n):
+        return {(x + n, y): 'H' if (x, y) == shine[n % 4] else 'Y' for x, y in ball}
+
+    puff = [spots('coffee', 'W', points) for points in ([(3, 7)], [(3, 7), (4, 6)], [(4, 6), (3, 5)], [(3, 5), (4, 4)], [(4, 4)])]
+    second_puff = [spots('coffee', 'W', points) for points in ([(4, 7)], [(4, 7), (5, 6)], [(5, 6), (4, 5)], [(4, 5), (5, 4)], [(5, 4)])]
+
+    def butterfly(x, y, is_open):
+        wings = [(x - 1, y - 1), (x + 1, y - 1), (x - 1, y), (x + 1, y)] if is_open else [(x + 1, y - 1), (x + 1, y)]
+        return book | dict.fromkeys(wings, 'F') | {(x, y): 'A', (x, y + 1): 'A'}
+
+    def flight(*points):
+        return [(butterfly(x, y, n % 2 == 0), 170) for n, (x, y) in enumerate(points)]
+
+    screen = [(x, y) for (x, y), c in game.items() if c in 'KH' and 3 <= x <= 6]
+    dark = spots('game', 'K', screen)
+    run = [(dark | {p: 'H'}, 180) for p in ((3, 12), (4, 12), (4, 11), (5, 10), (6, 11), (6, 12))]
+
+    def note(x):
+        return [(spots('headphones', 'A', [(x + n % 2, 6 - n), (x + n % 2, 5 - n), (x + n % 2, 4 - n), (x + n % 2 + 1, 4 - n)]), 260) for n in range(5)]
+
+    motions = dict(
+        work=[(laptop, 1800), (light_off, 300), (laptop, 300), (light_off, 300)],
+        lunch=[(lunch, 1500), (ant(9), 200), (ant(8), 200), (ant(7), 700)] + [(ant(x, [(x, 12)]), 200) for x in (7, 8, 9, 10)],
+        ball=[(ball, 1300)] + [(rolled(n), 160) for n in (1, 2, 3)] + [(rolled(4), 660)] + [(rolled(n), 200) for n in (3, 2, 1)],
+        coffee=[(left['coffee'], 700)] + [(p, 320) for p in puff] + [(left['coffee'], 500)] + [(p, 320) for p in second_puff],
+        book=[(book, 900)] + flight((16, 2), (14, 3), (12, 2), (10, 4), (8, 5), (6, 6))
+            + [(butterfly(6, 7, is_open), ms) for is_open, ms in ((False, 700), (True, 200), (False, 500), (True, 200), (False, 500))]
+            + flight((7, 5), (9, 4), (11, 2), (13, 3), (15, 2), (17, 1)),
+        game=[(game, 1500)] + run * 2 + [(dark, 250), (spots('game', 'H', screen), 160), (dark, 250)],
+        headphones=[(left['headphones'], 700)] + note(5) + [(left['headphones'], 700)] + note(8),
+    )
+    for state, frames in motions.items():
+        frames.append((left[state], LEFT_ROUND - sum(ms for _, ms in frames)))
+        assert frames[-1][1] > 1200 and all(0 <= x < WIDTH and 0 <= y < HEIGHT for pixels, _ in frames for x, y in pixels), state
+    return motions
 
 
 def rows(pixels, tints, backdrop='00000000', scale=1, width=WIDTH, height=HEIGHT):
@@ -546,6 +681,29 @@ def resources(res):
 </animation-list>
 ''')
     (res / 'layout' / 'sky_confetti.xml').write_text(animation('sky_confetti'))
+    left = {state: left_behind(all_poses[state][0]) for state in LEFT_BEHIND}
+    motions = left_motions(left)
+    # The first is the still one; those that come back are written once.
+    left_frames = {state: [left[state]] for state in LEFT_BEHIND}
+    for state, frames in motions.items():
+        for pixels, _ in frames:
+            if pixels not in left_frames[state]:
+                left_frames[state].append(pixels)
+        items = '\n'.join(f'''    <item android:duration="{ms}">
+        {bitmap(f'mascot_left_{state}_{left_frames[state].index(pixels)}')}
+    </item>''' for pixels, ms in frames)
+        (res / 'drawable' / f'mascot_left_motion_{state}.xml').write_text(HEADER.format('One small gesture, then a pause.') +
+            f'<animation-list xmlns:android="http://schemas.android.com/apk/res/android"\n    android:oneshot="false">\n{items}\n</animation-list>\n')
+        (res / 'layout' / f'mascot_left_motion_{state}.xml').write_text(animation(f'mascot_left_motion_{state}'))
+    for i, folder in enumerate(('drawable-nodpi', 'drawable-night-nodpi')):
+        things = {c: mix(t, LIGHT['K'], ROOM_DIM * i) for c, t in ROOM_TINTS.items()}
+        png(res / folder / 'room_0.png', [rows(room(), things | {str(n): t for n, t in enumerate(ROOM_WALLS[i])}, width=PANORAMA, height=SKY_HEIGHT)])
+        for state in LEFT_BEHIND:
+            for n, pixels in enumerate(left_frames[state]):
+                png(res / folder / f'mascot_left_{state}_{n}.png', [rows(pixels, colors_of(state)[i] | LEFT_TINTS[i])])
+    (res / 'drawable' / 'room.xml').write_text(still('room_0'))
+    for state in LEFT_BEHIND:
+        (res / 'drawable' / f'mascot_left_{state}.xml').write_text(still(f'mascot_left_{state}_0'))
     mascot(res, all_poses)
 
 

@@ -10,6 +10,7 @@ import app.badgecheck.data.BadgeDatabase
 import app.badgecheck.data.CalendarReader
 import app.badgecheck.data.SettingsStore
 import app.badgecheck.data.TimeClock
+import app.badgecheck.data.WaterBreak
 import app.badgecheck.office.OfficeGeofence
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,9 +20,11 @@ import kotlinx.coroutines.launch
 class BadgeApp : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    val timeClock by lazy {
-        TimeClock(this, Room.databaseBuilder(this, BadgeDatabase::class.java, "badgecheck.db").build(), settings, calendar, Alerts(this), geofence, scope)
-    }
+    private val db by lazy { Room.databaseBuilder(this, BadgeDatabase::class.java, "badgecheck.db").build() }
+    private val alerts by lazy { Alerts(this) }
+
+    val water by lazy { WaterBreak(this, db.glasses(), settings, alerts, scope) }
+    val timeClock by lazy { TimeClock(this, db, settings, calendar, alerts, geofence, water, scope) }
 
     val settings by lazy { SettingsStore(this) }
     val calendar by lazy { CalendarReader(this) }

@@ -482,4 +482,76 @@
         <item>@layout/mascot_lunch_patches</item>
         <item>@layout/mascot_lunch_mask</item>
     </array>
+    <array name="mascot_walk_0">
+        <item>@drawable/mascot_walk_0_plain</item>
+        <item>@drawable/mascot_walk_0_ears</item>
+        <item>@drawable/mascot_walk_0_belly</item>
+        <item>@drawable/mascot_walk_0_stripes</item>
+        <item>@drawable/mascot_walk_0_patches</item>
+        <item>@drawable/mascot_walk_0_mask</item>
+    </array>
+    <array name="mascot_walk">
+        <item>@drawable/mascot_walk_plain</item>
+        <item>@drawable/mascot_walk_ears</item>
+        <item>@drawable/mascot_walk_belly</item>
+        <item>@drawable/mascot_walk_stripes</item>
+        <item>@drawable/mascot_walk_patches</item>
+        <item>@drawable/mascot_walk_mask</item>
+    </array>
+    <array name="mascot_walk_layouts">
+        <item>@layout/mascot_walk_plain</item>
+        <item>@layout/mascot_walk_ears</item>
+        <item>@layout/mascot_walk_belly</item>
+        <item>@layout/mascot_walk_stripes</item>
+        <item>@layout/mascot_walk_patches</item>
+        <item>@layout/mascot_walk_mask</item>
+    </array>
+    <array name="mascot_walk_right_0">
+        <item>@drawable/mascot_walk_right_0_plain</item>
+        <item>@drawable/mascot_walk_right_0_ears</item>
+        <item>@drawable/mascot_walk_right_0_belly</item>
+        <item>@drawable/mascot_walk_right_0_stripes</item>
+        <item>@drawable/mascot_walk_right_0_patches</item>
+        <item>@drawable/mascot_walk_right_0_mask</item>
+    </array>
+    <array name="mascot_walk_right">
+        <item>@drawable/mascot_walk_right_plain</item>
+        <item>@drawable/mascot_walk_right_ears</item>
+        <item>@drawable/mascot_walk_right_belly</item>
+        <item>@drawable/mascot_walk_right_stripes</item>
+        <item>@drawable/mascot_walk_right_patches</item>
+        <item>@drawable/mascot_walk_right_mask</item>
+    </array>
+    <array name="mascot_walk_right_layouts">
+        <item>@layout/mascot_walk_right_plain</item>
+        <item>@layout/mascot_walk_right_ears</item>
+        <item>@layout/mascot_walk_right_belly</item>
+        <item>@layout/mascot_walk_right_stripes</item>
+        <item>@layout/mascot_walk_right_patches</item>
+        <item>@layout/mascot_walk_right_mask</item>
+    </array>
+    <array name="mascot_drink_0">
+        <item>@drawable/mascot_drink_0_plain</item>
+        <item>@drawable/mascot_drink_0_ears</item>
+        <item>@drawable/mascot_drink_0_belly</item>
+        <item>@drawable/mascot_drink_0_stripes</item>
+        <item>@drawable/mascot_drink_0_patches</item>
+        <item>@drawable/mascot_drink_0_mask</item>
+    </array>
+    <array name="mascot_drink">
+        <item>@drawable/mascot_drink_plain</item>
+        <item>@drawable/mascot_drink_ears</item>
+        <item>@drawable/mascot_drink_belly</item>
+        <item>@drawable/mascot_drink_stripes</item>
+        <item>@drawable/mascot_drink_patches</item>
+        <item>@drawable/mascot_drink_mask</item>
+    </array>
+    <array name="mascot_drink_layouts">
+        <item>@layout/mascot_drink_plain</item>
+        <item>@layout/mascot_drink_ears</item>
+        <item>@layout/mascot_drink_belly</item>
+        <item>@layout/mascot_drink_stripes</item>
+        <item>@layout/mascot_drink_patches</item>
+        <item>@layout/mascot_drink_mask</item>
+    </array>
 </resources>

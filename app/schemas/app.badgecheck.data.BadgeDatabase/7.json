@@ -1,0 +1,125 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 7,
+    "identityHash": "fd5b3fe2e54f648674ab6562a0cda08b",
+    "entities": [
+      {
+        "tableName": "giornate",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`data` TEXT NOT NULL, `modalita` TEXT NOT NULL, `entrata` TEXT, `uscita` TEXT, `origine_entrata` TEXT, `origine_uscita` TEXT, `durata_prevista` INTEGER NOT NULL, `nota` TEXT, `rimandata_a` TEXT, `arrivo` TEXT, `fuori_dalle` TEXT, `lavorativa` INTEGER NOT NULL DEFAULT 1, `permesso` INTEGER, PRIMARY KEY(`data`))",
+        "fields": [
+          {
+            "fieldPath": "date",
+            "columnName": "data",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mode",
+            "columnName": "modalita",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "clockIn",
+            "columnName": "entrata",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "clockOut",
+            "columnName": "uscita",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "clockInOrigin",
+            "columnName": "origine_entrata",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "clockOutOrigin",
+            "columnName": "origine_uscita",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "expectedMinutes",
+            "columnName": "durata_prevista",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "nota",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "snoozedUntil",
+            "columnName": "rimandata_a",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "arrival",
+            "columnName": "arrivo",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "awaySince",
+            "columnName": "fuori_dalle",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "workingDay",
+            "columnName": "lavorativa",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "leave",
+            "columnName": "permesso",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "data"
+          ]
+        }
+      },
+      {
+        "tableName": "bicchieri",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`quando` TEXT NOT NULL, `obiettivo` INTEGER NOT NULL, `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "moment",
+            "columnName": "quando",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "goal",
+            "columnName": "obiettivo",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'fd5b3fe2e54f648674ab6562a0cda08b')"
+    ]
+  }
+}

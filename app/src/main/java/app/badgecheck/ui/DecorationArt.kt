@@ -53,6 +53,9 @@ val NUGGET = PixelArt(
     ".YYYY.",
 )
 
+val GLASS_FULL = PixelArt("c...c", "cbbbc", "cbbbc", "cbbbc", "cbbbc", "ccccc")
+val GLASS_EMPTY = PixelArt("c...c", "c...c", "c...c", "c...c", "c...c", "ccccc")
+
 /** A drawing and for how many milliseconds it stays. */
 class Frame(val art: PixelArt, val duration: Long)
 

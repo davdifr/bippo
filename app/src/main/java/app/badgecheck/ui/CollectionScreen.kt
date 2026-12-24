@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.badgecheck.badgeApp
 import app.badgecheck.domain.Decoration
 import app.badgecheck.domain.Mine
+import app.badgecheck.domain.NUGGET_PARTS
 import app.badgecheck.domain.balance
 import app.badgecheck.domain.nuggetCount
 import java.time.LocalDate
@@ -85,7 +86,9 @@ fun CollectionScreen(today: LocalDate) {
             }
             Text(
                 (if (mine.today) "Una l’hai trovata oggi. " else "") +
-                    "La mascotte ne trova una per ogni giornata conclusa, lunga o corta. Anche ferie e assenze contano.",
+                    "La mascotte ne trova una per ogni giornata conclusa, lunga o corta. Anche ferie e assenze contano. " +
+                    "Ogni bicchiere d’acqua ne vale una parte, fino a una al giorno." +
+                    if (mine.parts > 0) " Della prossima ne hai già il ${mine.parts * 100 / NUGGET_PARTS}%." else "",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             SectionCard {
