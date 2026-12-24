@@ -1,6 +1,7 @@
 package app.badgecheck.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +21,12 @@ import app.badgecheck.domain.text
 import java.time.Duration
 import java.time.LocalDateTime
 
+/** The least there is between two glasses, in their own pixels. */
+private const val GLASS_GAP = 3
+
+/** How large a pixel of a glass can be, in dp: eight fit a narrow phone, four do not look lost on a wide one. */
+private val GLASS_PIXELS = 3..5
+
 /**
  * The glasses of today. Past the goal they still count, but the row does not grow. When it is time to drink the card says
  * so in the colour of the titles, and its button is the filled one if it [mayCall]: no other button on the screen does.
@@ -31,8 +38,13 @@ fun WaterSection(glasses: Int, goal: Int, next: NextGlass, now: LocalDateTime, m
         Text("Acqua", Modifier.weight(1f).asHeading(), style = MaterialTheme.typography.titleMedium)
         Text("${glassCount(glasses, goal)} bicchieri", Modifier.announced(), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    FlowRow(Modifier.fillMaxWidth().clearAndSetSemantics {}, Arrangement.spacedBy(14.dp), Arrangement.spacedBy(10.dp)) {
-        repeat(goal) { PixelImage(if (it < glasses) GLASS_FULL else GLASS_EMPTY, 4.dp) }
+    BoxWithConstraints(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
+        // From one edge of the card to the other, under the title and the count: as large as leaves about half a glass between two.
+        val pixel = (maxWidth / (goal * GLASS_FULL.width + (goal - 1) * GLASS_GAP)).value.toInt().coerceIn(GLASS_PIXELS).dp
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+            // Those still to drink are only a place in the row, in the colour of the lines.
+            repeat(goal) { if (it < glasses) PixelImage(GLASS_FULL, pixel) else PixelImage(GLASS_EMPTY, pixel, tint = MaterialTheme.colorScheme.outlineVariant) }
+        }
     }
     Text(
         when (next) {

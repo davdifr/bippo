@@ -21,6 +21,15 @@ class DecorationArtTest {
         }
     }
 
+    @Test fun `the empty glass is the outline of the full one`() {
+        GLASS_FULL.rows.joinToString("").filter { it != '.' }.forEach { assertNotNull("$it", pixelColor(it, lit = false)) }
+        assertEquals(GLASS_FULL.rows.map { it.length }, GLASS_EMPTY.rows.map { it.length })
+        GLASS_EMPTY.rows.zip(GLASS_FULL.rows).forEach { (empty, full) ->
+            assertTrue(empty, empty.indices.all { empty[it] == '.' || empty[it] == full[it] })
+            assertEquals(full.first() to full.last(), empty.first() to empty.last())
+        }
+    }
+
     @Test fun `the fish stays whole and behind the glass`() {
         val fish = Decoration.FISHBOWL.frames.map { frame -> frame.art.rows.sumOf { row -> row.count { it == 'o' || it == 'k' } } }
         assertEquals(setOf(14), fish.toSet())

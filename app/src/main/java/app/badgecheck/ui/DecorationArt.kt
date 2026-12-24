@@ -36,6 +36,7 @@ internal fun pixelColor(char: Char, lit: Boolean): Color? = when (char) {
     'S' -> if (lit) Palette.sun else Color(0xFFB93C26)
     'c' -> Color(0xFFA5D6F2)
     'b' -> Color(0xFF7CC4EE)
+    'l' -> Color(0xFFBFE3F7)
     'o' -> Color(0xFFF0893A)
     'e' -> Palette.white
     'k' -> Palette.ink
@@ -55,8 +56,20 @@ val NUGGET = PixelArt(
     ".YYYY.",
 )
 
-val GLASS_FULL = PixelArt("c...c", "cbbbc", "cbbbc", "cbbbc", "cbbbc", "ccccc")
-val GLASS_EMPTY = PixelArt("c...c", "c...c", "c...c", "c...c", "c...c", "ccccc")
+/** A tumbler, narrower at the foot. The water stops short of the rim, lighter on its surface and where the light catches it. */
+val GLASS_FULL = PixelArt(
+    "c.....c",
+    "c.....c",
+    "clllllc",
+    "cebbbbc",
+    "cebbbbc",
+    "cbbbbbc",
+    ".cbbbc.",
+    ".ccccc.",
+)
+
+/** The same glass with nothing in it. */
+val GLASS_EMPTY = PixelArt(*GLASS_FULL.rows.map { row -> row.map { if (it == 'c') 'c' else '.' }.joinToString("") }.toTypedArray())
 
 /** A drawing and for how many milliseconds it stays. */
 class Frame(val art: PixelArt, val duration: Long)
@@ -154,11 +167,11 @@ val Decoration.distance: Int
         Decoration.FISHBOWL -> 22
     }
 
-/** The drawing on its own, outside the scene. */
+/** The drawing on its own, outside the scene. With a [tint] it is all of that colour: only its outline is left. */
 @Composable
-fun PixelImage(art: PixelArt, pixel: Dp, modifier: Modifier = Modifier) =
+fun PixelImage(art: PixelArt, pixel: Dp, modifier: Modifier = Modifier, tint: Color? = null) =
     Canvas(modifier.size(pixel * art.width, pixel * art.height)) {
         val side = size.width / art.width
         // A hair larger, or thin lines show between one pixel and the next. No shadow: here there is no ground for it to lie on.
-        art.forEach { color, x, y -> if (color.alpha == 1f) drawRect(color, Offset(x * side, y * side), Size(side + 0.5f, side + 0.5f)) }
+        art.forEach { color, x, y -> if (color.alpha == 1f) drawRect(tint ?: color, Offset(x * side, y * side), Size(side + 0.5f, side + 0.5f)) }
     }
