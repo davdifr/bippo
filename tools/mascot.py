@@ -98,6 +98,10 @@ ROOM_MOTIONS = dict(
     off=[('room_lit_0', 500), ('room_night_0', 1000)],
 )
 ROOM_DIM = 0.14
+# The bottle of the cooler: columns and rows, where it is in the room, how many levels it has. While the mascot drinks a few bubbles
+# go up, as (column, row), then it is gone and the level below shows.
+BOTTLE, COOLER_AT, BOTTLE_LEVELS = (6, 7), (3, 18), 12
+BUBBLES, BUBBLE_STEP, BUBBLES_AFTER = ([(2, 6)], [(2, 5)], [(2, 4), (3, 6)], [(2, 3), (3, 5)], [(2, 2), (3, 4)], [(3, 3)]), 180, 900
 # The states that leave something on the ground (the octopus has the same things, but wider headphones), and the row where the paws begin: above are eyes and what is worn.
 LEFT_BEHIND, HELD = 'work lunch ball coffee book game drawing headphones headphones_octopus'.split(), 9
 
@@ -483,6 +487,31 @@ def room(light, theme, led=True, neon=True):
     return pixels
 
 
+def bottle(light, theme, used, bubbles=()):
+    """The water of the cooler, which goes down with every glass: [used] in half rows, the last one always stays. As the room is, already coloured.
+    It covers the full bottle drawn there; the top row is always glass, so that the first glass already shows."""
+    full = room(light, theme)
+    wall, dark = full[COOLER_AT[0] - 2, COOLER_AT[1]], light == 'night' or theme
+
+    def dim(color):
+        return mix(color, ('1f2347', '12152c')[theme], 0.68) if light == 'night' else mix(color, LIGHT['K'], 0 if light == 'lit' else ROOM_DIM * theme)
+
+    empty = mix(wall, dim('8cc4ea' if dark else 'd9f1fc'), 0.28 if dark else 0.55)
+    above, half = divmod(used + 2, 2)
+    pixels = {}
+    for y in range(BOTTLE[1]):
+        columns = range(1, 5) if y in (0, BOTTLE[1] - 1) else range(BOTTLE[0])
+        for x in columns:
+            water = full[COOLER_AT[0] + x, COOLER_AT[1] + y]
+            if y < above:
+                pixels[x, y] = mix(wall, dim('7fb4dc'), 0.75) if y == 0 or x in (columns[0], columns[-1]) else empty
+            elif y == above and half:
+                pixels[x, y] = mix(water, empty, 0.5)
+            else:
+                pixels[x, y] = mix(water, 'ffffff', 0.7) if (x, y) in bubbles else water
+    return pixels
+
+
 def left_behind(pixels):
     """What stays on the ground when the mascot goes for a drink. The same pixels as in its paws, or they would seem to change size:
     what it holds does not move, helmet and headphones come off the head, beside the rest if there is any."""
@@ -773,6 +802,7 @@ def resources(res):
                 png(res / folder / f'mascot_left_{state}_{n}.png', [rows(pixels, colors_of(state)[i] | LEFT_TINTS[i])])
     for name in ROOM_FRAMES:
         (res / 'drawable' / f'{name}.xml').write_text(still(f'{name}_0'))
+    cooler(res)
     for name, steps in ROOM_MOTIONS.items():
         items = '\n'.join(f'''    <item android:duration="{ms}">
         {bitmap(frame)}
@@ -783,6 +813,38 @@ def resources(res):
     for state in LEFT_BEHIND:
         (res / 'drawable' / f'mascot_left_{state}.xml').write_text(still(f'mascot_left_{state}_0'))
     mascot(res, all_poses, octopuses)
+
+
+def cooler(res):
+    """One image per level and light. The arrays go by level."""
+    arrays = {}
+
+    def motion(name, level, steps):
+        items = '\n'.join(f'''    <item android:duration="{ms}">
+        {bitmap(frame)}
+    </item>''' if frame else f'    <item android:drawable="@android:color/transparent" android:duration="{ms}" />' for frame, ms in steps)
+        (res / 'drawable' / f'cooler_{name}_{level}.xml').write_text(HEADER.format('The water of the cooler.') +
+            f'<animation-list xmlns:android="http://schemas.android.com/apk/res/android"\n    android:oneshot="true">\n{items}\n</animation-list>\n')
+        (res / 'layout' / f'cooler_{name}_{level}.xml').write_text(animation(f'cooler_{name}_{level}'))
+        arrays.setdefault(f'cooler_{name}', []).append(f'@layout/cooler_{name}_{level}')
+
+    for level in range(BOTTLE_LEVELS):
+        for light in ('day', 'lit', 'night'):
+            frames = [()] if light == 'night' else [(), *BUBBLES]
+            looks = [[bottle(light, theme, level, bubbles) for bubbles in frames] for theme in (0, 1)]
+            # Where there is no water left there are no bubbles: those frames are the still one.
+            shown = [f'cooler_{light}_{level}_{n if looks[0][n] != looks[0][0] else 0}' for n in range(len(frames))]
+            for name, *pair in zip(shown, *looks):
+                for folder, pixels in zip(('drawable-nodpi', 'drawable-night-nodpi'), pair):
+                    png(res / folder / f'{name}.png', [rows(pixels, {t: t for t in pixels.values()}, width=BOTTLE[0], height=BOTTLE[1])])
+            (res / 'drawable' / f'cooler_{light}_{level}.xml').write_text(still(shown[0]))
+            arrays.setdefault(f'cooler_{light}', []).append(f'@drawable/cooler_{light}_{level}')
+            if light != 'night':
+                motion(f'drink_{light}', level, [(shown[0], BUBBLES_AFTER)] + [(name, BUBBLE_STEP) for name in shown[1:]] * 2 + [(shown[0], 200), (None, 1000)])
+        for name in ('on', 'off'):
+            motion(name, level, [(f'cooler_{frame.split("_")[1]}_{level}_0', ms) for frame, ms in ROOM_MOTIONS[name]])
+    (res / 'values' / 'cooler.xml').write_text(HEADER.format('The water of the cooler, by level.') + '<resources>\n' + ''.join(
+        f'    <array name="{name}">\n' + ''.join(f'        <item>{item}</item>\n' for item in items) + '    </array>\n' for name, items in arrays.items()) + '</resources>\n')
 
 
 def mascot(res, all_poses, octopuses):

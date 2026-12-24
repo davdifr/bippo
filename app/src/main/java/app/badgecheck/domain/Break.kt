@@ -46,10 +46,19 @@ enum class BreakStep {
  * [breakRoom] is null without the break room widget: the mascot stays at its desk and drinks there. It is the same for a
  * whole trip, even if the setting changes in the meantime.
  */
-data class Break(val step: BreakStep = BreakStep.OFFICE, val breakRoom: Side? = null) {
+data class Break(
+    val step: BreakStep = BreakStep.OFFICE,
+    val breakRoom: Side? = null,
+    /** Glasses of the day before those the mascot is on its way to drink: until then the water of the cooler stays up. */
+    val glassesBefore: Int? = null,
+) {
     /** Someone is in the break room: after dark the light is on. */
     val inBreakRoom: Boolean get() = breakRoom != null && !step.inOffice
 }
+
+/** It keeps [Break.glassesBefore] as long as there is still something to drink. */
+fun Break.at(trip: Trip): Break =
+    copy(step = trip.step, glassesBefore = glassesBefore.takeIf { trip.step == BreakStep.DRINKING || BreakStep.DRINKING in trip.ahead })
 
 private val THERE = listOf(BreakStep.LEAVING, BreakStep.ARRIVING)
 private val BACK = listOf(BreakStep.GOING_BACK, BreakStep.COMING_BACK, BreakStep.OFFICE)

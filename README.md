@@ -45,6 +45,7 @@ dal computer alla palla, passa da un widget all'altro e aspetta vicino al boccio
 facendo. Il widget dice sempre a che ora tocca al prossimo bicchiere: se ne bevi due di fila, quelli che restano si distribuiscono sul
 resto della giornata. Intanto a terra qualcosa si muove: la tazza fuma, sul libro si posa una farfalla. Se la ignori se ne va da sola dopo 20 minuti.
 Dopo il tramonto la stanza è buia: la luce si accende quando la mascotte entra e si spegne quando è uscita.
+Il boccione scende a ogni bicchiere, è quasi vuoto quando raggiungi l'obiettivo e il giorno dopo è di nuovo pieno.
 
 Il promemoria è silenzioso e spento finché non lo attivi dalle impostazioni, dove scegli bicchieri, orari e da che lato sta l'area
 caffè. Senza il secondo widget restano la notifica e il conteggio in Oggi.

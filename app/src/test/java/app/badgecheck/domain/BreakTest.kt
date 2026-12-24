@@ -25,6 +25,14 @@ class BreakTest {
     }
 
     @Test
+    fun `the water stays up until the mascot has drunk`() {
+        val trips = generateSequence(Trip().drink()) { it.next() }.take(8)
+        val kept = trips.runningFold(Break(breakRoom = Side.RIGHT, glassesBefore = 2)) { state, trip -> state.at(trip) }.drop(1)
+        val before = listOf(BreakStep.OFFICE, BreakStep.LEAVING, BreakStep.ARRIVING, BreakStep.DRINKING)
+        assertEquals(before, kept.filter { it.glassesBefore == 2 }.map { it.step }.toList())
+    }
+
+    @Test
     fun `only stands still at the desk and next to the cooler`() = Side.entries.forEach { side ->
         BreakStep.entries.forEach { assertEquals(it.isStill, it.seconds(side) == null) }
     }

@@ -11,6 +11,7 @@ import app.badgecheck.domain.Trip
 import app.badgecheck.domain.WAIT_MINUTES
 import app.badgecheck.domain.WATER_LATER_MINUTES
 import app.badgecheck.domain.WaterReminder
+import app.badgecheck.domain.at
 import app.badgecheck.domain.isWaiting
 import app.badgecheck.domain.nextDrink
 import app.badgecheck.domain.waterInterval
@@ -66,8 +67,10 @@ class WaterBreak(
     suspend fun drink(fromApp: Boolean = false) = mutex.withLock {
         val now = LocalDateTime.now()
         val prefs = settings.read()
-        val last = glasses.read(now.toLocalDate()).lastOrNull()?.moment
+        val before = glasses.read(now.toLocalDate())
+        val last = before.lastOrNull()?.moment
         if (!fromApp && last != null && Duration.between(last, now).abs().seconds < DOUBLE_TAP_SECONDS) return@withLock
+        keepWater(prefs, before.size)
         glasses.add(Glass(now.truncatedTo(ChronoUnit.SECONDS), prefs.waterGoal))
         alerts.cancelWater()
         move(prefs, Trip::drink)
@@ -149,6 +152,13 @@ class WaterBreak(
     /** Without the break room there is nowhere to go: the mascot only drinks, at its desk. */
     private fun room(prefs: AppSettings) = prefs.breakRoom.takeIf { context.hasBreakRoom() }
 
+    /** The glass counts right away, but the water of the cooler goes down when the mascot drinks. */
+    private fun keepWater(prefs: AppSettings, glasses: Int) = synchronized(lock) {
+        if (room(prefs) != null && _state.value.glassesBefore == null && BreakStep.DRINKING in trip.drink().ahead) {
+            _state.value = _state.value.copy(glassesBefore = glasses)
+        }
+    }
+
     private fun move(prefs: AppSettings, request: (Trip) -> Trip) {
         val room = room(prefs)
         synchronized(lock) {
@@ -160,7 +170,7 @@ class WaterBreak(
             }
             if (walking) return
             walking = true
-            if (trip.step == BreakStep.OFFICE) _state.value = Break(breakRoom = room)
+            if (trip.step == BreakStep.OFFICE) _state.value = _state.value.copy(breakRoom = room)
         }
         scope.launch { walk() }
     }
@@ -173,7 +183,7 @@ class WaterBreak(
                     return
                 }
                 trip = trip.next()
-                _state.value = _state.value.copy(step = trip.step)
+                _state.value = _state.value.at(trip)
                 trip.step
             }
             redraw()

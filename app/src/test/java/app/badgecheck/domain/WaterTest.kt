@@ -69,6 +69,14 @@ class WaterTest {
     }
 
     @Test
+    fun `every glass lowers the water, down to the goal`() = WATER_GOALS.forEach { goal ->
+        val levels = (0..goal).map { coolerLevel(it, goal) }
+        assertEquals(levels.distinct().sorted(), levels)
+        assertEquals(0 to COOLER_LEVELS - 1, levels.first() to levels.last())
+        assertEquals(levels.last(), coolerLevel(goal + 3, goal))
+    }
+
+    @Test
     fun `later means later, unless one drinks in the meantime`() {
         val later = WaterReminder(asked = at("09:00"), snoozedUntil = at("09:35"))
         assertEquals(at("09:35"), nextDrink(emptyList(), later, at("09:05"), prefs))

@@ -52,6 +52,7 @@ import app.badgecheck.domain.Break
 import app.badgecheck.domain.BreakStep
 import app.badgecheck.domain.MascotLook
 import app.badgecheck.domain.NextGlass
+import app.badgecheck.domain.coolerLevel
 import app.badgecheck.domain.glassCount
 import app.badgecheck.domain.isDark
 import app.badgecheck.domain.nextGlass
@@ -133,7 +134,7 @@ internal fun CoffeeContent(state: Break, glasses: Int, goal: Int, next: NextGlas
         ) {
             if (pixel >= SMALLEST_PIXEL) {
                 val density = LocalContext.current.resources.displayMetrics.density
-                Room(state, isDark, look, animated, (floor(pixel.value * density) / density).dp, GlanceModifier.fillMaxWidth().defaultWeight())
+                Room(state, glasses, goal, isDark, look, animated, (floor(pixel.value * density) / density).dp, GlanceModifier.fillMaxWidth().defaultWeight())
             }
             Column(GlanceModifier.fillMaxWidth().padding(padding, 4.dp, padding, padding)) {
                 if (beside) {
@@ -155,9 +156,35 @@ internal fun CoffeeContent(state: Break, glasses: Int, goal: Int, next: NextGlas
 private fun Title(text: String, color: ColorProvider = WidgetColors.text) =
     Text(text, maxLines = 1, style = TextStyle(color, 19.sp, FontWeight.Bold))
 
+/** The bottle of the cooler in tools/mascot.py: columns, rows, and where it is from the bottom left. */
+private const val BOTTLE_WIDTH = 6
+private const val BOTTLE_HEIGHT = 7
+private const val BOTTLE_LEFT = 3
+private const val BOTTLE_BOTTOM = 11
+
+/** The water left. It changes light with the room, and goes down while the mascot drinks. */
+@Composable
+private fun Cooler(state: Break, glasses: Int, goal: Int, isDark: Boolean, animated: Boolean, size: GlanceModifier) {
+    val context = LocalContext.current
+    fun pick(levels: Int, level: Int) = context.resources.obtainTypedArray(levels).use { it.getResourceId(level, 0) }
+    val before = coolerLevel(state.glassesBefore ?: glasses, goal)
+    val drinking = state.step == BreakStep.DRINKING
+    val still = if (!isDark) R.array.cooler_day else if (state.inBreakRoom) R.array.cooler_lit else R.array.cooler_night
+    Image(ImageProvider(pick(still, if (drinking) coolerLevel(glasses, goal) else before)), null, size, ContentScale.FillBounds)
+    val motion = when {
+        !animated || state.breakRoom == null -> null
+        // The level of before on top: when it goes, there is the new one.
+        drinking -> if (isDark) R.array.cooler_drink_lit else R.array.cooler_drink_day
+        isDark && state.step == BreakStep.ARRIVING -> R.array.cooler_on
+        isDark && state.step == BreakStep.COMING_BACK -> R.array.cooler_off
+        else -> null
+    }
+    if (motion != null) AndroidRemoteViews(RemoteViews(context.packageName, pick(motion, before)), size)
+}
+
 /** Left to right: cooler, coffee, snacks, drinks. The mascot stops next to the cooler; without animations it is simply there. */
 @Composable
-private fun Room(state: Break, isDark: Boolean, look: MascotLook, animated: Boolean, pixel: Dp, modifier: GlanceModifier) {
+private fun Room(state: Break, glasses: Int, goal: Int, isDark: Boolean, look: MascotLook, animated: Boolean, pixel: Dp, modifier: GlanceModifier) {
     val step = state.step
     val height = pixel * MASCOT_HEIGHT
 
@@ -181,6 +208,9 @@ private fun Room(state: Break, isDark: Boolean, look: MascotLook, animated: Bool
             else -> R.layout.room_motion_night
         }
         if (lights != null) AndroidRemoteViews(RemoteViews(LocalContext.current.packageName, lights), size)
+        Box(GlanceModifier.padding(start = pixel * BOTTLE_LEFT, bottom = pixel * BOTTLE_BOTTOM)) {
+            Cooler(state, glasses, goal, isDark, animated, GlanceModifier.size(pixel * BOTTLE_WIDTH, pixel * BOTTLE_HEIGHT))
+        }
         when (step) {
             BreakStep.WAITING -> Figure(R.array.mascot_greeting_layouts, R.array.mascot_greeting_0)
             BreakStep.DRINKING -> if (state.breakRoom != null) Place(BESIDE_COOLER) { DrinkingMascot(look, animated, height) }

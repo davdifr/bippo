@@ -62,6 +62,12 @@ fun nextDrink(glasses: List<Glass>, reminder: WaterReminder, now: LocalDateTime,
 private fun AppSettings.pause(last: LocalDateTime, left: Int): Duration =
     maxOf(waterInterval, Duration.between(last, last.toLocalDate().atTime(waterEnd)).dividedBy(left + 1L))
 
+/** Levels of the cooler in tools/mascot.py, from full to almost empty. */
+const val COOLER_LEVELS = 12
+
+/** The water goes down with every glass, and the last is that of the goal. */
+fun coolerLevel(glasses: Int, goal: Int): Int = minOf((glasses * (COOLER_LEVELS - 1) + goal - 1) / goal, COOLER_LEVELS - 1)
+
 /** The next glass, as shown on screen. */
 sealed interface NextGlass {
     data object Now : NextGlass
