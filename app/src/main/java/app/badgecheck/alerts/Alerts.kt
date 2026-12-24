@@ -14,6 +14,7 @@ import android.graphics.drawable.Icon
 import app.badgecheck.R
 import app.badgecheck.domain.AlertType
 import app.badgecheck.domain.BadgeAction
+import app.badgecheck.domain.WATER_LATER_MINUTES
 import app.badgecheck.domain.WorkMode
 import app.badgecheck.domain.Workday
 import app.badgecheck.domain.text
@@ -24,8 +25,13 @@ import java.time.ZoneId
 private const val EXIT_CHANNEL = "uscita"
 private const val HEADS_UP_CHANNEL = "preavviso"
 private const val ENTRY_CHANNEL = "ingresso"
+private const val WATER_CHANNEL = "acqua"
 private const val LATE_ID = 100
+private const val WATER_ID = 101
 private const val MOOD_WINDOW_MS = 10 * 60_000L
+
+/** An old reminder to drink is only clutter. */
+private const val WATER_TIMEOUT_MS = 60 * 60_000L
 
 /** The questions that can be snoozed. */
 enum class Question(val text: String, val channel: String) {
@@ -50,7 +56,7 @@ fun AlarmManager.wakeUpAt(epochMillis: Long, intent: PendingIntent) = if (canSch
     setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, epochMillis, intent)
 }
 
-/** Alarms and notifications. There is a single alarm: a new one replaces the previous one. */
+/** Alarms and notifications. There is one alarm for the working day, one for the mascot and one for the water: a new one replaces the previous one. */
 class Alerts(private val context: Context) {
     private val alarms = context.getSystemService(AlarmManager::class.java)
     private val notifications = context.getSystemService(NotificationManager::class.java).apply {
@@ -59,6 +65,8 @@ class Alerts(private val context: Context) {
                 NotificationChannel(ENTRY_CHANNEL, "Avviso di ingresso", NotificationManager.IMPORTANCE_HIGH),
                 NotificationChannel(EXIT_CHANNEL, "Avviso di uscita", NotificationManager.IMPORTANCE_HIGH),
                 NotificationChannel(HEADS_UP_CHANNEL, "Preavviso e promemoria", NotificationManager.IMPORTANCE_DEFAULT),
+                // No sound: it comes several times a day.
+                NotificationChannel(WATER_CHANNEL, "Promemoria per bere", NotificationManager.IMPORTANCE_LOW),
             ),
         )
     }
@@ -73,6 +81,24 @@ class Alerts(private val context: Context) {
             alarms.setWindow(AlarmManager.RTC, epochMillis(moment), MOOD_WINDOW_MS, intent)
         }
     }
+
+    /** Like the mood, it does not wake the phone: the mascot sets off when someone is there to see it. Null turns it off. */
+    fun scheduleWater(moment: LocalDateTime?) {
+        val intent = pendingIntent(AlertsReceiver.WATER)
+        if (moment == null) alarms.cancel(intent) else alarms.setWindow(AlarmManager.RTC, epochMillis(moment), MOOD_WINDOW_MS, intent)
+    }
+
+    fun showWater(glasses: Int, goal: Int) = publish(
+        WATER_ID,
+        base(WATER_CHANNEL)
+            .setContentTitle("Ora di bere")
+            .setContentText("Oggi sei a $glasses di $goal bicchieri.")
+            .setTimeoutAfter(WATER_TIMEOUT_MS)
+            .addAction(action("Bevuto", AlertsReceiver.WATER_DRUNK))
+            .addAction(action("Tra $WATER_LATER_MINUTES minuti", AlertsReceiver.WATER_LATER)),
+    )
+
+    fun cancelWater() = notifications.cancel(WATER_ID)
 
     fun schedule(moment: LocalDateTime) = alarms.wakeUpAt(epochMillis(moment), pendingIntent(AlertsReceiver.ALARM))
 

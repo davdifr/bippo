@@ -24,10 +24,11 @@ private val Workday.hasNugget: Boolean
 private val Workday.seenHappening: Boolean
     get() = clockInOrigin == Origin.CONFIRMED || clockOutOrigin == Origin.CONFIRMED || arrival != null
 
-/** [today]: whether one of them was found today. */
-data class Mine(val nuggets: Int, val today: Boolean)
+/** [today]: whether one of them was found today, for the work. [parts]: how much of the next one the water has already earned, out of [NUGGET_PARTS]. */
+data class Mine(val nuggets: Int, val today: Boolean, val parts: Int = 0)
 
-fun mine(workdays: List<Workday>, today: LocalDate): Mine {
-    val total = nuggets(workdays, today)
-    return Mine(total, today = total > nuggets(workdays.filter { it.date != today }, today))
+fun mine(workdays: List<Workday>, today: LocalDate, glasses: List<Glass> = emptyList()): Mine {
+    val worked = nuggets(workdays, today)
+    val water = waterParts(glasses)
+    return Mine(worked + water / NUGGET_PARTS, today = worked > nuggets(workdays.filter { it.date != today }, today), parts = water % NUGGET_PARTS)
 }

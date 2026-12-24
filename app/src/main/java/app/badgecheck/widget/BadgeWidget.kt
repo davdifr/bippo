@@ -39,6 +39,7 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -54,9 +55,12 @@ import app.badgecheck.alerts.retryAfterBackup
 import app.badgecheck.animationsEnabled
 import app.badgecheck.badgeApp
 import app.badgecheck.domain.BadgeAction
+import app.badgecheck.domain.Break
+import app.badgecheck.domain.BreakStep
 import app.badgecheck.domain.DayButton
 import app.badgecheck.domain.DayView
 import app.badgecheck.domain.HourBank
+import app.badgecheck.domain.MascotForm
 import app.badgecheck.domain.MascotLook
 import app.badgecheck.domain.Mood
 import app.badgecheck.domain.Summary
@@ -74,7 +78,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
 
 /** The same colours as the app. The font stays the system one: widgets accept no other. */
-private object WidgetColors {
+internal object WidgetColors {
     val backdrop = ColorProvider(Palette.white, Palette.ink)
     val text = ColorProvider(Palette.ink, Palette.nightText)
     val secondary = ColorProvider(Palette.gray, Palette.nightGray)
@@ -132,13 +136,14 @@ class BadgeWidget : GlanceAppWidget() {
             val workday = week.find { it.date == today }
             val prefs by settings.flow.collectAsState(initialPrefs)
             val party by timeClock.party.collectAsState()
-            WidgetContent(dayView(workday, now), summary(week), hourBank, mood(workday, now, prefs, party), isDark(now), prefs.mascot ?: MascotLook.ORIGINAL, context.animationsEnabled)
+            val pause by context.badgeApp.water.state.collectAsState()
+            WidgetContent(dayView(workday, now), summary(week), hourBank, mood(workday, now, prefs, party), isDark(now), prefs.mascot ?: MascotLook.ORIGINAL, context.animationsEnabled, pause)
         }
     }
 }
 
 @Composable
-internal fun WidgetContent(dayView: DayView, week: Summary, hourBank: HourBank, mood: Mood, isDark: Boolean, look: MascotLook, animated: Boolean = true) {
+internal fun WidgetContent(dayView: DayView, week: Summary, hourBank: HourBank, mood: Mood, isDark: Boolean, look: MascotLook, animated: Boolean = true, pause: Break = Break()) {
     val space = LocalSize.current
     val backdrop = GlanceModifier
         .fillMaxSize()
@@ -147,12 +152,20 @@ internal fun WidgetContent(dayView: DayView, week: Summary, hourBank: HourBank, 
         .background(WidgetColors.backdrop)
         // Named, or an app left open on another screen would come back on that one.
         .clickable(actionStartActivity<MainActivity>(actionParametersOf(SCREEN to Screen.TODAY.name)))
-    val mascot: @Composable (Dp) -> Unit = { Mascot(mood, look, animated, it) }
-    val scene: @Composable (Int, Dp) -> Unit = { columns, height -> Scene(mood, look, isDark, animated, columns, height) }
-    val panorama: @Composable (Dp, GlanceModifier) -> Unit = { pixel, place -> Panorama(mood, look, isDark, animated, pixel, place) }
+    val mascot: @Composable (Dp) -> Unit = {
+        when {
+            pause.step.inOffice -> Mascot(mood, look, animated, it)
+            pause.breakRoom == null -> DrinkingMascot(look, animated, it)
+            else -> LeftBehind(mood, look.form, animated, it)
+        }
+    }
+    val scene: @Composable (Int, Dp) -> Unit = { columns, height -> Scene(mood, look, isDark, animated, columns, height, pause) }
+    val panorama: @Composable (Dp, GlanceModifier) -> Unit = { pixel, place -> Panorama(mood, look, isDark, animated, pixel, place, pause) }
     // On a day off clocking in is the exception, and clocking out is only needed at the end of the day: until then, no button should call for attention.
     val inviting = !mood.leisure && (dayView.alert || dayView.buttons.none { it.action == BadgeAction.CLOCK_OUT })
-    Fresh(listOf(dayView, week, hourBank, mood, isDark, look, animated, space, fontScale)) {
+    // While the mascot is away nothing changes here: rebuilt at every step, what it left would start its gesture over each time.
+    val step = pause.step.takeIf { it.inOffice || pause.breakRoom == null }
+    Fresh(listOf(dayView, week, hourBank, mood, isDark, look, animated, space, fontScale, step ?: "away")) {
         when {
             space.height < WidgetFormats.SQUARE.height ->
                 RowLayout(dayView, space.width, inviting, scene, backdrop)
@@ -171,7 +184,7 @@ internal fun WidgetContent(dayView: DayView, week: Summary, hourBank: HourBank, 
  * views meant for something else, which keep their old size and margins: the mascot ended up in the confetti's box.
  */
 @Composable
-private fun Fresh(shown: List<Any>, content: @Composable () -> Unit) {
+internal fun Fresh(shown: List<Any>, content: @Composable () -> Unit) {
     val packageName = LocalContext.current.packageName
     val frame = RemoteViews(packageName, R.layout.widget_frame).apply {
         removeAllViews(R.id.widget_frame)
@@ -208,21 +221,101 @@ private fun Mascot(mood: Mood, look: MascotLook, animated: Boolean, height: Dp, 
             if (withSky) R.array.mascot_sleep_layouts to R.array.mascot_sleep_0
             else R.array.mascot_night_layouts to R.array.mascot_night_0
     }
+    MascotFigure(look, if (animated) frames else stillImage, animated, height)
+}
+
+/** [art] as in [mascotViews]. */
+@Composable
+internal fun MascotFigure(look: MascotLook, art: Int, animated: Boolean, height: Dp) {
+    val (wide, tall) = crispSize(height, LocalContext.current.resources.displayMetrics.density)
+    AndroidRemoteViews(mascotViews(LocalContext.current, look, art, animated), GlanceModifier.size(wide, tall))
+}
+
+/** Columns to the right of the classic mascot's, where this one holds the same things: left behind, they must not jump. */
+private fun MascotForm.shift(mood: Mood): Int = when {
+    this == MascotForm.CLASSIC || mood == Mood.HEADPHONES -> 0
+    mood == Mood.BALL -> -1
+    else -> 1
+}
+
+/** What stays on the ground while the mascot is away: whatever it was busy with. [animated]: with its small gesture. */
+@Composable
+private fun LeftBehind(mood: Mood, form: MascotForm, animated: Boolean, height: Dp) {
     val (wide, tall) = crispSize(height, LocalContext.current.resources.displayMetrics.density)
     val size = GlanceModifier.size(wide, tall)
-    AndroidRemoteViews(mascotViews(LocalContext.current, look, if (animated) frames else stillImage, animated), size)
+    val (motion, still) = when (mood) {
+        Mood.WORK -> R.layout.mascot_left_motion_work to R.drawable.mascot_left_work
+        Mood.LUNCH -> R.layout.mascot_left_motion_lunch to R.drawable.mascot_left_lunch
+        Mood.BALL -> R.layout.mascot_left_motion_ball to R.drawable.mascot_left_ball
+        Mood.COFFEE -> R.layout.mascot_left_motion_coffee to R.drawable.mascot_left_coffee
+        Mood.BOOK -> R.layout.mascot_left_motion_book to R.drawable.mascot_left_book
+        Mood.GAME -> R.layout.mascot_left_motion_game to R.drawable.mascot_left_game
+        Mood.DRAWING -> null to R.drawable.mascot_left_drawing
+        Mood.HEADPHONES -> when (form) {
+            MascotForm.CLASSIC -> R.layout.mascot_left_motion_headphones to R.drawable.mascot_left_headphones
+            MascotForm.OCTOPUS -> R.layout.mascot_left_motion_headphones_octopus to R.drawable.mascot_left_headphones_octopus
+        }
+        Mood.GREETING, Mood.PARTY, Mood.NIGHT -> return Spacer(size)
+    }
+    if (animated && motion != null) AndroidRemoteViews(RemoteViews(LocalContext.current.packageName, motion), size)
+    else Image(ImageProvider(still), null, size, ContentScale.FillBounds)
 }
+
+/** Moves [content] across all the room it is given: [layout] says how. Once, and only when the widget changes. */
+@Composable
+internal fun Walk(layout: Int, content: @Composable () -> Unit) {
+    AndroidRemoteViews(RemoteViews(LocalContext.current.packageName, layout), R.id.widget_walk, GlanceModifier.fillMaxSize(), content)
+}
+
+/** The mascot in its place at the bottom right of a scene, or on its way out of it and back. */
+@Composable
+private fun InOffice(pause: Break, mood: Mood, look: MascotLook, animated: Boolean, pixel: Dp, right: Int) {
+    val height = pixel * MASCOT_HEIGHT
+    val step = pause.step
+
+    @Composable
+    fun Place(right: Int, content: @Composable () -> Unit) = Box(GlanceModifier.padding(end = pixel * right, bottom = pixel)) { content() }
+    if (step == BreakStep.OFFICE) return Place(right) { Mascot(mood, look, animated, height, withSky = true) }
+    if (pause.breakRoom == null) return Place(right) { DrinkingMascot(look, animated, height) }
+    if (step.inOffice && animated) {
+        val towardsRight = step.towardsRight(pause.breakRoom)
+        val layout = when {
+            step == BreakStep.LEAVING -> if (towardsRight) R.layout.widget_walk_out_right else R.layout.widget_walk_out_left
+            towardsRight -> R.layout.widget_walk_in_from_left
+            else -> R.layout.widget_walk_in_from_near_right
+        }
+        Walk(layout) {
+            Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
+                Place(if (towardsRight) right + MIRROR_SHIFT else right) { WalkingMascot(look, towardsRight, height) }
+            }
+        }
+    }
+    // In front, as when it works: hidden behind the mascot and then uncovered, they would seem to grow.
+    // Still while it walks: it finds them where it left them.
+    Place(right - look.form.shift(mood)) { LeftBehind(mood, look.form, animated && !step.inOffice, height) }
+}
+
+@Composable
+internal fun DrinkingMascot(look: MascotLook, animated: Boolean, height: Dp) =
+    MascotFigure(look, if (animated) R.array.mascot_drink_layouts else R.array.mascot_drink_0, animated, height)
+
+/** The tail takes the free columns on one side only: mirrored, the body stands this many further to the right. */
+internal const val MIRROR_SHIFT = 4
+
+@Composable
+internal fun WalkingMascot(look: MascotLook, towardsRight: Boolean, height: Dp) =
+    MascotFigure(look, if (towardsRight) R.array.mascot_walk_right_layouts else R.array.mascot_walk_layouts, true, height)
 
 /** Columns and rows of the skies in tools/mascot.py. */
 private const val NARROW = 26
 private const val MEDIUM = 33
 private const val WIDE = 48
-private const val SKY_HEIGHT = 36
+internal const val SKY_HEIGHT = 36
 private const val FADE_COLUMNS = 3
 
 /** The mascot under the sky, at the end of the 4×1. The artwork rests on the bottom and is taller than the widget, which cuts its top off. */
 @Composable
-private fun Scene(mood: Mood, look: MascotLook, isDark: Boolean, animated: Boolean, columns: Int, height: Dp) {
+private fun Scene(mood: Mood, look: MascotLook, isDark: Boolean, animated: Boolean, columns: Int, height: Dp, pause: Break) {
     val (sky, motion) = when {
         mood == Mood.NIGHT -> when (columns) {
             NARROW -> R.drawable.sky_night_26 to R.layout.sky_motion_night_26
@@ -252,11 +345,14 @@ private fun Scene(mood: Mood, look: MascotLook, isDark: Boolean, animated: Boole
             Box(GlanceModifier.size(pixel * (columns - FADE_COLUMNS), pixel * SKY_HEIGHT), contentAlignment = Alignment.BottomEnd) { Confetti(pixel) }
         }
     }
-    Box(GlanceModifier.padding(end = pixel * 2, bottom = pixel)) { Mascot(mood, look, animated, height, withSky = true) }
+    // Only as wide as the sky, or it would walk over text and buttons.
+    Box(GlanceModifier.width(pixel * columns).fillMaxHeight(), contentAlignment = Alignment.BottomEnd) {
+        InOffice(pause, mood, look, animated, pixel, right = 2)
+    }
 }
 
 /** Columns and rows of the wide sky in tools/mascot.py, with the pieces that stand on their own. */
-private const val PANORAMA = 200
+internal const val PANORAMA = 200
 private const val CLOUD_STRIP = 250
 private const val CLOUD_ROWS = 7
 private const val FRINGE_ROWS = 3
@@ -267,7 +363,7 @@ private const val GROUND_ROWS = 2
  * The sky fills the height left over by the rest; the artwork rests on the ground and is cut on the left and at the top.
  */
 @Composable
-private fun Panorama(mood: Mood, look: MascotLook, isDark: Boolean, animated: Boolean, pixel: Dp, modifier: GlanceModifier) {
+private fun Panorama(mood: Mood, look: MascotLook, isDark: Boolean, animated: Boolean, pixel: Dp, modifier: GlanceModifier, pause: Break) {
     val night = isDark || mood == Mood.NIGHT
     val sky = GlanceModifier.size(pixel * PANORAMA, pixel * SKY_HEIGHT)
     val background = ImageProvider(if (night) R.color.sky_evening_background else R.color.sky_day_background)
@@ -286,7 +382,7 @@ private fun Panorama(mood: Mood, look: MascotLook, isDark: Boolean, animated: Bo
             // Its own patch of sky keeps the stars out of the crescent.
             if (night) Celestial(R.drawable.sky_moon, pixel, 11, 12, bottom = 3, GlanceModifier.background(background))
             if (animated && mood == Mood.PARTY) Confetti(pixel)
-            Box(GlanceModifier.padding(end = pixel * 3, bottom = pixel)) { Mascot(mood, look, animated, pixel * MASCOT_HEIGHT, withSky = true) }
+            InOffice(pause, mood, look, animated, pixel, right = 3)
         }
         Box(GlanceModifier.fillMaxWidth().height(pixel * FRINGE_ROWS), contentAlignment = Alignment.TopEnd) {
             Image(
@@ -322,7 +418,7 @@ private const val HUGE = 1.51f
 /** Next to a button, a detail this many letters long does not fit: the short one is used. */
 private const val LONG_TEXT = 20
 
-private val fontScale: Float
+internal val fontScale: Float
     @Composable get() = LocalContext.current.resources.configuration.fontScale
 
 /** 4×1: text on the left, then the buttons, the mascot under the sky at the end. The narrower it is, the shorter everything gets. */
@@ -399,14 +495,14 @@ private fun RowLayout(
 }
 
 /** What the scene needs to look right: rows from the mascot's feet to just above its head, and columns to keep it clear of the sun. */
-private const val SCENE_ROWS = 20
-private const val SCENE_COLUMNS = 35
-private val SMALLEST_PIXEL = 2.dp
-private val LARGEST_PIXEL = 6.5.dp
+internal const val SCENE_ROWS = 20
+internal const val SCENE_COLUMNS = 35
+internal val SMALLEST_PIXEL = 2.dp
+internal val LARGEST_PIXEL = 6.5.dp
 
 /** Height of a line of text, with the user's font size. */
 @Composable
-private fun line(sp: Int): Dp = (sp * 1.35f * fontScale).dp
+internal fun line(sp: Int): Dp = (sp * 1.35f * fontScale).dp
 
 /**
  * 2×2 and 4×2, like the Today screen: the scene on top, text and buttons below. In the 4×2 they stand side by side.
@@ -628,7 +724,7 @@ private fun WidgetButton(
     }
 }
 
-private val SCREEN = ActionParameters.Key<String>(MainActivity.SCREEN)
+internal val SCREEN = ActionParameters.Key<String>(MainActivity.SCREEN)
 private val ACTION = ActionParameters.Key<String>("action")
 
 class ClockAction : ActionCallback {
@@ -639,8 +735,7 @@ class ClockAction : ActionCallback {
 }
 
 /** During a backup the widget stays as it is: it redraws at the next update. */
-abstract class BaseWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = BadgeWidget()
+abstract class BaseWidgetReceiver(override val glanceAppWidget: GlanceAppWidget = BadgeWidget()) : GlanceAppWidgetReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (context.duringBackup) retryAfterBackup(context, alarmIntent(context)) else super.onReceive(context, intent)

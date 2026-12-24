@@ -29,12 +29,15 @@ import androidx.glance.appwidget.provideContent
 import androidx.lifecycle.lifecycleScope
 import app.badgecheck.domain.AppSettings
 import app.badgecheck.domain.BadgeAction
+import app.badgecheck.domain.Break
+import app.badgecheck.domain.BreakStep
 import app.badgecheck.domain.DayView
 import app.badgecheck.domain.HourBank
 import app.badgecheck.domain.MascotForm
 import app.badgecheck.domain.MascotLook
 import app.badgecheck.domain.Mood
 import app.badgecheck.domain.Origin
+import app.badgecheck.domain.Side
 import app.badgecheck.domain.Summary
 import app.badgecheck.domain.WorkMode
 import app.badgecheck.domain.Workday
@@ -50,6 +53,7 @@ import kotlinx.coroutines.launch
 /**
  * Debug build only: every widget state at an exact size.
  * `adb shell am start -n app.badgecheck/.widget.GalleryActivity --ei width 396 --ei height 66`
+ * With `--es step WAITING` the mascot is on its water break; with `--ez coffee true` it is the break room, in several coats.
  */
 @OptIn(ExperimentalLayoutApi::class)
 class GalleryActivity : ComponentActivity() {
@@ -65,10 +69,14 @@ class GalleryActivity : ComponentActivity() {
         val first = intent.getIntExtra("mascot", 0)
         val looks = if (intent.getBooleanExtra("octopus", false)) MascotLook.all.filter { it.form == MascotForm.OCTOPUS } else MascotLook.all
         val animated = !intent.getBooleanExtra("still", false)
+        val pause = intent.getStringExtra("step")?.let { Break(BreakStep.valueOf(it), Side.RIGHT) } ?: Break()
+        val coffee = intent.getBooleanExtra("coffee", false)
         lifecycleScope.launch {
-            val samples = states().mapIndexed { n, (dayView, mood, isDark) ->
+            val samples = if (coffee) List(8) { n ->
+                CoffeeSample(pause, looks[(first + n * 7) % looks.size], animated).compose(this@GalleryActivity, size = format)
+            } else states().mapIndexed { n, (dayView, mood, isDark) ->
                 // Steps of 7 go through every coat and marking.
-                Sample(dayView, mood, isDark, looks[(first + n * 7) % looks.size], animated).compose(this@GalleryActivity, size = format)
+                Sample(dayView, mood, isDark, looks[(first + n * 7) % looks.size], animated, pause).compose(this@GalleryActivity, size = format)
             }
             setContent {
                 FlowRow(
@@ -114,10 +122,18 @@ class GalleryActivity : ComponentActivity() {
     }
 }
 
-private class Sample(private val dayView: DayView, private val mood: Mood, private val isDark: Boolean, private val look: MascotLook, private val animated: Boolean) : GlanceAppWidget() {
+private class Sample(
+    private val dayView: DayView, private val mood: Mood, private val isDark: Boolean, private val look: MascotLook, private val animated: Boolean, private val pause: Break,
+) : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) = provideContent {
-        WidgetContent(dayView, Summary(3, 1, 0, 1055, 25), HourBank(45, emptyList()), mood, isDark, look, animated)
+        WidgetContent(dayView, Summary(3, 1, 0, 1055, 25), HourBank(45, emptyList()), mood, isDark, look, animated, pause)
     }
+}
+
+private class CoffeeSample(private val pause: Break, private val look: MascotLook, private val animated: Boolean) : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Exact
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) = provideContent { CoffeeContent(pause, 3, 8, look, animated) }
 }

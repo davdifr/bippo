@@ -18,6 +18,9 @@ import app.badgecheck.domain.MascotForm
 import app.badgecheck.domain.MascotLook
 import app.badgecheck.domain.MascotMark
 import app.badgecheck.domain.Office
+import app.badgecheck.domain.Side
+import app.badgecheck.domain.WATER_GOALS
+import app.badgecheck.domain.WaterReminder
 import app.badgecheck.domain.firstMascot
 import java.time.DayOfWeek
 import java.time.LocalDateTime
@@ -47,6 +50,13 @@ private val LUNCH_END = stringPreferencesKey("pranzo_fine")
 private val MASCOT = stringPreferencesKey("mascotte")
 private val OWNED = stringSetPreferencesKey("oggetti")
 private val HIDDEN = stringSetPreferencesKey("oggetti_nascosti")
+private val WATER = booleanPreferencesKey("acqua")
+private val WATER_GOAL = intPreferencesKey("acqua_obiettivo")
+private val WATER_START = stringPreferencesKey("acqua_inizio")
+private val WATER_END = stringPreferencesKey("acqua_fine")
+private val WATER_ASKED = stringPreferencesKey("acqua_chiesto")
+private val WATER_SNOOZED = stringPreferencesKey("acqua_rimandato")
+private val BREAK_ROOM = stringPreferencesKey("area_caffe")
 private val CALENDAR = longPreferencesKey("calendario")
 private val CALENDAR_KEY = stringPreferencesKey("calendario_chiave")
 private val ARRIVAL = stringPreferencesKey("arrivo_in_attesa")
@@ -77,6 +87,11 @@ class SettingsStore(private val context: Context) {
             preferences.put(MASCOT, updatedSettings.mascot?.stored)
             preferences[OWNED] = updatedSettings.owned.map { it.name }.toSet()
             preferences[HIDDEN] = updatedSettings.hidden.map { it.name }.toSet()
+            preferences[WATER] = updatedSettings.water
+            preferences[WATER_GOAL] = updatedSettings.waterGoal
+            preferences[WATER_START] = updatedSettings.waterStart.toString()
+            preferences[WATER_END] = updatedSettings.waterEnd.toString()
+            preferences[BREAK_ROOM] = updatedSettings.breakRoom.name
             preferences.put(CALENDAR, updatedSettings.calendar)
             preferences.put(CALENDAR_KEY, updatedSettings.calendarKey)
         }
@@ -97,6 +112,17 @@ class SettingsStore(private val context: Context) {
 
     suspend fun saveArrival(arrival: LocalDateTime?) {
         context.dataStore.edit { it.put(ARRIVAL, arrival?.toString()) }
+    }
+
+    suspend fun readWater(): WaterReminder = context.dataStore.data.first().let {
+        WaterReminder(it[WATER_ASKED]?.let(LocalDateTime::parse), it[WATER_SNOOZED]?.let(LocalDateTime::parse))
+    }
+
+    suspend fun saveWater(reminder: WaterReminder) {
+        context.dataStore.edit {
+            it.put(WATER_ASKED, reminder.asked?.toString())
+            it.put(WATER_SNOOZED, reminder.snoozedUntil?.toString())
+        }
     }
 }
 
@@ -139,6 +165,11 @@ private fun settings(preferences: Preferences): AppSettings {
         mascot = preferences[MASCOT]?.let(::mascot),
         owned = decorations(preferences[OWNED]),
         hidden = decorations(preferences[HIDDEN]),
+        water = preferences[WATER] ?: defaults.water,
+        waterGoal = preferences[WATER_GOAL]?.takeIf { it in WATER_GOALS } ?: defaults.waterGoal,
+        waterStart = preferences[WATER_START]?.let(LocalTime::parse) ?: defaults.waterStart,
+        waterEnd = preferences[WATER_END]?.let(LocalTime::parse) ?: defaults.waterEnd,
+        breakRoom = Side.entries.find { it.name == preferences[BREAK_ROOM] } ?: defaults.breakRoom,
         calendar = preferences[CALENDAR],
         calendarKey = preferences[CALENDAR_KEY],
     )

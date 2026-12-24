@@ -85,6 +85,7 @@ fun TodayScreen(mood: Mood?, time: LocalDateTime, onEditDay: (LocalDate) -> Unit
 
     val week by remember(today) { app.timeClock.week(today) }.collectAsStateWithLifecycle(null)
     val prefs by app.settings.flow.collectAsStateWithLifecycle(null)
+    val glasses by remember(today) { app.water.observe(today) }.collectAsStateWithLifecycle(null)
     val firstDay by app.timeClock.firstDay.collectAsStateWithLifecycle(null)
     val absences by produceState<Map<LocalDate, Absence>?>(null, today, prefs, now) {
         prefs?.let { value = app.timeClock.absences(today.monday, today, it) }
@@ -117,6 +118,16 @@ fun TodayScreen(mood: Mood?, time: LocalDateTime, onEditDay: (LocalDate) -> Unit
     }
     val summaries: @Composable (Modifier) -> Unit = { space ->
         Column(space, Arrangement.spacedBy(12.dp)) {
+            val drunk = glasses
+            prefs?.takeIf { it.water || !drunk.isNullOrEmpty() }?.let { settings ->
+                if (drunk != null) {
+                    WaterSection(
+                        drunk.size, settings.waterGoal,
+                        onDrink = { app.scope.launch { app.water.drink(fromApp = true) } },
+                        onUndo = { app.scope.launch { app.water.undo() } },
+                    )
+                }
+            }
             week?.let { days ->
                 val missing = prefs?.let { settings ->
                     absences?.let { missingDays(today.monday, today, days.map { it.date }.toSet(), it, firstDay, today, settings) }

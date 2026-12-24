@@ -38,6 +38,15 @@ non c'è niente da fare lascia il posto alla mascotte. Nasce 4×1 o 2×2 e si ri
 <img src="images/widget.png" width="760" alt="Il widget durante il lavoro, all’ora di uscita, di notte e la sera">
 </div>
 
+## Bere un po' d'acqua
+
+Un secondo widget, **Area caffè**, sta accanto al primo. Quando è ora di bere la mascotte lascia a terra quello che ha in mano,
+dal computer alla palla, passa da un widget all'altro e aspetta vicino al boccione: segni il bicchiere e torna a quello che stava
+facendo. Intanto a terra qualcosa si muove: la tazza fuma, sul libro si posa una farfalla. Se la ignori se ne va da sola dopo 20 minuti.
+
+Il promemoria è silenzioso e spento finché non lo attivi dalle impostazioni, dove scegli bicchieri, orari e da che lato sta l'area
+caffè. Senza il secondo widget restano la notifica e il conteggio in Oggi.
+
 ## La mascotte
 
 Un pizzico di gioco per rendere più simpatica una cosa noiosa. Al lavoro mette il casco, a pranzo si concede hamburger e bibita
@@ -83,6 +92,7 @@ tengono compagnia nell'app. La collezione si apre dal pulsante accanto alla data
 | Boccia col pesce | 50 | Il pesce nuota e fa le bollicine |
 
 - **Una per giornata, lunga o corta.** Valgono anche ferie, assenze e weekend lavorati.
+- **Anche l'acqua vale.** Ogni bicchiere è una parte di pepita, fino a una intera al giorno.
 - **Se dimentichi l'uscita**, la pepita arriva quando controlli l'orario stimato.
 - **Il passato conta.** Chi usa già Bippo parte con le pepite del suo storico, dalla prima giornata timbrata con l'app.
 
@@ -141,10 +151,10 @@ Kotlin, Jetpack Compose, Glance per il widget, Room e DataStore per i dati. Il c
 | Cartella | Contenuto |
 |---|---|
 | `domain/` | Le regole della giornata, senza dipendere da schermate o widget. È la parte coperta dai test. |
-| `data/` | Database e impostazioni. `TimeClock` è l'unico punto di scrittura, e riallinea widget, notifiche e sveglia. |
+| `data/` | Database e impostazioni. `TimeClock` è l'unico punto di scrittura dello storico, e riallinea widget, notifiche e sveglie. `WaterBreak` fa lo stesso per l'acqua. |
 | `alerts/` | Notifiche e sveglia, sempre ricalcolata dai dati salvati. |
 | `office/` | Il perimetro della sede. |
-| `widget/` | Il widget. In debug `GalleryActivity` ne mostra tutti gli stati. |
+| `widget/` | I due widget. In debug `GalleryActivity` ne mostra tutti gli stati. |
 | `ui/` | Le schermate. `Scene.kt` disegna il cielo e fa reagire la mascotte, `DecorationArt.kt` contiene gli oggetti della collezione. |
 | `tools/` | `mascot.py` trasforma i disegni di `spritecook/` nelle immagini e nelle animazioni dell'app, `octopus.py` disegna la versione polpo. Colori e segni delle mascotte sono in `COATS`, `MARKS`, `OCTOPUS_MARKS` e `markings()`, nello stesso ordine di `domain/Mascot.kt`. |
 

@@ -23,6 +23,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -34,12 +35,18 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.badgecheck.badgeApp
 import app.badgecheck.domain.AppSettings
 import app.badgecheck.domain.MascotLook
+import app.badgecheck.domain.Side
+import app.badgecheck.domain.WATER_GOALS
 import app.badgecheck.domain.duration
 import app.badgecheck.domain.text
+import app.badgecheck.domain.waterInterval
+import app.badgecheck.widget.hasBreakRoom
 import java.time.DayOfWeek
 import java.time.LocalTime
 import java.time.format.TextStyle
@@ -50,6 +57,11 @@ private const val PRIVACY_POLICY = "https://github.com/davdifr/bippo/blob/main/P
 private const val DURATION_TITLE = "Durata della giornata"
 private const val DURATION_NOTE = "Pausa inclusa. Vale dalla prossima entrata."
 private val DURATION_LIMITS = 60..720
+
+/** Water, in minutes of the day: the earliest start, the latest end and the shortest it can be. */
+private const val WATER_FIRST = 6 * 60
+private const val WATER_LAST = 23 * 60
+private const val WATER_SHORTEST = 4 * 60
 
 /** Lunch, in minutes of the day: the earliest start, the latest end and the shortest it can be. */
 private const val LUNCH_FIRST = 11 * 60
@@ -90,7 +102,10 @@ internal fun PrivacyLink() {
 private fun Sections(prefs: AppSettings, sideBySide: Boolean, onUpdate: ((AppSettings) -> AppSettings) -> Unit) {
     if (sideBySide) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.weight(1f), Arrangement.spacedBy(16.dp)) { ScheduleSection(prefs, onUpdate) }
+            Column(Modifier.weight(1f), Arrangement.spacedBy(16.dp)) {
+                ScheduleSection(prefs, onUpdate)
+                WaterCard(prefs, onUpdate)
+            }
             Column(Modifier.weight(1f), Arrangement.spacedBy(16.dp)) {
                 PlacesSection(prefs, onUpdate)
                 MascotCard(prefs, onUpdate)
@@ -98,6 +113,7 @@ private fun Sections(prefs: AppSettings, sideBySide: Boolean, onUpdate: ((AppSet
         }
     } else {
         ScheduleSection(prefs, onUpdate)
+        WaterCard(prefs, onUpdate)
         PlacesSection(prefs, onUpdate)
         MascotCard(prefs, onUpdate)
     }
@@ -167,6 +183,40 @@ private fun ScheduleSection(prefs: AppSettings, onUpdate: ((AppSettings) -> AppS
                 "Ora della domanda", "Solo se non risulta nessuna entrata.",
                 prefs.morningTime.text(), prefs.morningTime.minutes, 300..840,
             ) { minutes -> onUpdate { it.copy(morningTime = timeAt(minutes)) } }
+        }
+    }
+}
+
+/** Next to the other reminders. The break room is only asked for once its widget is on the Home screen. */
+@Composable
+private fun WaterCard(prefs: AppSettings, onUpdate: ((AppSettings) -> AppSettings) -> Unit) = SectionCard {
+    val context = LocalContext.current
+    var breakRoom by remember { mutableStateOf(context.hasBreakRoom()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { breakRoom = context.hasBreakRoom() }
+    SwitchRow("Promemoria per bere", prefs.water) { active -> onUpdate { it.copy(water = active) } }
+    if (prefs.water) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Bicchieri al giorno", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Un promemoria ogni ${duration(prefs.waterInterval.toMinutes().toInt())} ore circa.",
+                Modifier.padding(bottom = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SegmentedPicker(WATER_GOALS, prefs.waterGoal, Int::toString) { goal -> onUpdate { it.copy(waterGoal = goal) } }
+        }
+        Stepper(
+            "Inizio dei promemoria", "Tutti i giorni, anche a riposo.",
+            prefs.waterStart.text(), prefs.waterStart.minutes, WATER_FIRST..prefs.waterEnd.minutes - WATER_SHORTEST, step = 30,
+        ) { minutes -> onUpdate { it.copy(waterStart = timeAt(minutes)) } }
+        Stepper(
+            "Fine dei promemoria", null,
+            prefs.waterEnd.text(), prefs.waterEnd.minutes, prefs.waterStart.minutes + WATER_SHORTEST..WATER_LAST, step = 30,
+        ) { minutes -> onUpdate { it.copy(waterEnd = timeAt(minutes)) } }
+    }
+    if (breakRoom) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Dov’è l’area caffè", style = MaterialTheme.typography.titleMedium)
+            Text("Rispetto al widget del lavoro: la mascotte esce da quel lato.", Modifier.padding(bottom = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SegmentedPicker(Side.entries, prefs.breakRoom, Side::label) { side -> onUpdate { it.copy(breakRoom = side) } }
         }
     }
 }
@@ -270,7 +320,7 @@ private fun SwitchRow(title: String, active: Boolean, onUpdate: (Boolean) -> Uni
 @Composable
 internal fun Stepper(
     title: String,
-    note: String,
+    note: String?,
     text: String,
     value: Int,
     limits: IntRange,
@@ -280,7 +330,7 @@ internal fun Stepper(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium)
-        Text(note, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        note?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             RoundButton("−", "Riduci: $title", active = value - step >= limits.first) { onUpdate(value - step) }
             if (onPick == null) {

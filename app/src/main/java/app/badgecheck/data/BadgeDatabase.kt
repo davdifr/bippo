@@ -5,6 +5,7 @@ import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Delete
 import androidx.room.DeleteColumn
+import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
@@ -13,6 +14,7 @@ import androidx.room.Upsert
 import androidx.room.migration.AutoMigrationSpec
 import androidx.sqlite.db.SupportSQLiteDatabase
 import app.badgecheck.domain.AppSettings
+import app.badgecheck.domain.Glass
 import app.badgecheck.domain.Origin
 import app.badgecheck.domain.WorkMode
 import app.badgecheck.domain.Workday
@@ -48,6 +50,25 @@ interface WorkdayDao {
     suspend fun delete(workday: Workday)
 }
 
+@Dao
+interface GlassDao {
+    @Query("SELECT * FROM bicchieri ORDER BY id")
+    fun all(): Flow<List<Glass>>
+
+    /** The moment is saved as text that starts with the date. */
+    @Query("SELECT * FROM bicchieri WHERE substr(quando, 1, 10) = :date ORDER BY id")
+    fun observe(date: LocalDate): Flow<List<Glass>>
+
+    @Query("SELECT * FROM bicchieri WHERE substr(quando, 1, 10) = :date ORDER BY id")
+    suspend fun read(date: LocalDate): List<Glass>
+
+    @Insert
+    suspend fun add(glass: Glass)
+
+    @Delete
+    suspend fun delete(glass: Glass)
+}
+
 class Converters {
     @TypeConverter fun fromDate(value: LocalDate?): String? = value?.toString()
     @TypeConverter fun toDate(value: String?): LocalDate? = value?.let(LocalDate::parse)
@@ -78,17 +99,20 @@ class FillWorkingDays : AutoMigrationSpec {
 class DropVariation : AutoMigrationSpec
 
 @Database(
-    entities = [Workday::class],
-    version = 6,
+    entities = [Workday::class, Glass::class],
+    version = 7,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5, spec = DropVariation::class),
         AutoMigration(from = 5, to = 6, spec = FillWorkingDays::class),
+        AutoMigration(from = 6, to = 7),
     ],
 )
 @TypeConverters(Converters::class)
 abstract class BadgeDatabase : RoomDatabase() {
     abstract fun workdays(): WorkdayDao
+
+    abstract fun glasses(): GlassDao
 }

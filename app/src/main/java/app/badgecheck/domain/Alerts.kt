@@ -37,6 +37,14 @@ data class AppSettings(
     /** Bought with nuggets; the [hidden] ones are put away. */
     val owned: Set<Decoration> = emptySet(),
     val hidden: Set<Decoration> = emptySet(),
+    /** Whether the mascot reminds to drink, between the two times. */
+    val water: Boolean = false,
+    /** Glasses a day, one of [WATER_GOALS]. */
+    val waterGoal: Int = 6,
+    val waterStart: LocalTime = LocalTime.of(9, 0),
+    val waterEnd: LocalTime = LocalTime.of(19, 0),
+    /** Which way the mascot walks when it goes for a drink. */
+    val breakRoom: Side = Side.RIGHT,
     /** Id of the calendar to search for vacation and leave. */
     val calendar: Long? = null,
     /** Account and name of the same calendar: the id changes from one phone to another. */
