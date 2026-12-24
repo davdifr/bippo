@@ -42,6 +42,8 @@ internal fun pixelColor(char: Char, lit: Boolean): Color? = when (char) {
     'd' -> Color(0xFFD9AE4E)
     'D' -> Color(0xFFB98A30)
     'M' -> Color(0xFF5A576E)
+    // The shadow on the ground, the same see-through ink as under the mascot (mascot_shade, from tools/mascot.py).
+    'x' -> Color(0x2B1B1838)
     else -> null
 }
 
@@ -66,7 +68,7 @@ private val PLANT = PixelArt(
     ".GgG.",
     "rrrrr",
     ".rrR.",
-    ".rrR.",
+    "xrrRx",
 )
 
 /** Only the tips of the leaves bend: long pauses, then a breath of air. */
@@ -87,7 +89,7 @@ private val LAMP = PixelArt(
     "..M..",
     "..M..",
     "..M..",
-    ".MMM.",
+    "xMMMx",
 )
 
 /** A rare flicker, dimmed rather than off. It only makes sense when lit: by day the lamp stays on the first frame. */
@@ -105,7 +107,7 @@ private val BOWL = PixelArt(
     "cbbbbbbbc",
     "cbbbbbbbc",
     ".cbbgbbc.",
-    "..yyyyy..",
+    ".xyyyyyx.",
 )
 private val FISH = listOf("o.oooe", "oooook", "o.ooo.")
 
@@ -157,6 +159,6 @@ val Decoration.distance: Int
 fun PixelImage(art: PixelArt, pixel: Dp, modifier: Modifier = Modifier) =
     Canvas(modifier.size(pixel * art.width, pixel * art.height)) {
         val side = size.width / art.width
-        // A hair larger, or thin lines show between one pixel and the next.
-        art.forEach { color, x, y -> drawRect(color, Offset(x * side, y * side), Size(side + 0.5f, side + 0.5f)) }
+        // A hair larger, or thin lines show between one pixel and the next. No shadow: here there is no ground for it to lie on.
+        art.forEach { color, x, y -> if (color.alpha == 1f) drawRect(color, Offset(x * side, y * side), Size(side + 0.5f, side + 0.5f)) }
     }

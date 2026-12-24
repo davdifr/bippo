@@ -2,6 +2,8 @@ package app.badgecheck.ui
 
 import android.content.Context
 import android.graphics.drawable.AnimationDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.LayerDrawable
 import android.view.ContextThemeWrapper
 import android.widget.ImageView
 import androidx.activity.compose.LocalActivity
@@ -509,8 +511,19 @@ private fun Mascot(mood: Mood, look: MascotLook, pixel: Int, modifier: Modifier)
             if (view.tag != shownImage) {
                 view.tag = shownImage
                 view.setImageResource(look.pick(view.context, shownImage))
+                // Its own copy: hiding the shadow here must not hide it wherever else the same art is shown.
+                view.drawable?.mutate()
                 (view.drawable as? AnimationDrawable)?.start()
             }
+            view.drawable?.showShadow(lift == 0)
         }
+    }
+}
+
+/** The shadow on the ground is part of the art, and the whole art rises when the mascot hops: in the air it is left out. */
+private fun Drawable.showShadow(shown: Boolean) {
+    when (this) {
+        is AnimationDrawable -> for (n in 0 until numberOfFrames) getFrame(n).showShadow(shown)
+        is LayerDrawable -> findDrawableByLayerId(R.id.mascot_shadow)?.alpha = if (shown) 255 else 0
     }
 }

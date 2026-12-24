@@ -56,6 +56,7 @@
     <color name="mascot_taupe_spot">#898182</color>
     <color name="mascot_taupe_light">#DCD9D5</color>
     <color name="mascot_taupe_tip">#806A55</color>
+    <color name="mascot_shade">#2B1B1838</color>
     <style name="Mascot" />
     <style name="Mascot.Violet">
         <item name="mascotBody">@color/mascot_violet_body</item>

@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Brings the widget's animated mascot into the app, with the sky behind it: few, large, flat-coloured pixels.
+"""Brings the widget's animated mascot into the app, with the sky behind it: few, large pixels, in flat colours with one darker
+tone where the light, from the top left, does not reach.
 
 The artwork is SpriteCook's frame sheets in spritecook/, already at one pixel per cell. Here they are cut on the grid and
 reduced to the app's colours: nothing is resized and nothing is redrawn, except for lunch, whose food is drawn here on
-SpriteCook's body, and for the octopus, the mascot's other shape, which is in octopus.py. Sun, cloud and moon are cut from the scenes in
+SpriteCook's body, and for the octopus, the mascot's other shape, which is in octopus.py. Shade and shadows are worked out here
+from the shapes, in volume(), so every pose, coat and object gets them the same way. Sun, cloud and moon are cut from the scenes in
 spritecook/sky/; sky, grass and stars are flat colours and single pixels, arranged around the mascot. Only one piece of sky moves at a time.
 
 Usage: python3 tools/mascot.py               writes PNGs and layouts to app/src/main/res
@@ -130,6 +132,11 @@ OCTOPUS_MARKS = dict(plain=None, tips='tip', patches='spot', mask='light')
 TIPS = dict(taupe='806a55')
 # By night dark ink would not show.
 INK = 'b9b2e6'
+# The light comes from the top left. The lower right edge of the body is a shade darker, and so is the ground between the feet:
+# ink at this opacity over whatever is there, so that it suits every coat, marking and ground. The objects have their own darker tone.
+SHADE, OBJECT_SHADE = 0.17, 0.2
+# The colours of the objects that take the darker tone, and what is too small or too brief to count as an object: steam, ant, wings, ink, anger.
+SHADED, LOOSE = 'YNHBGMT', 'WAFIR'
 
 # The sky of the 4×1: three widths, depending on how many buttons there are. It is taller than the widget, which shows its lower part.
 SKIES = dict(day='ball coffee lunch book game drawing headphones greeting work', sunset='ball coffee lunch book game drawing headphones greeting work',
@@ -277,10 +284,50 @@ def drink(coffee):
     return result
 
 
+def rim(of, inside):
+    """The pixels [of] a shape on its lower right edge: those with nothing beyond them on the diagonal, which keeps the edge
+    whole along a slope. What is one pixel thin has no edge: a tail would turn all dark."""
+    return {(x, y) for x, y in of if (x + 1, y + 1) not in inside and (x - 1, y - 1) in inside}
+
+
+def objects(things):
+    """What the mascot holds or wears, as groups of touching pixels. The eyes are no object: dark pixels on their own."""
+    left, groups = {p for p, c in things.items() if c not in LOOSE}, []
+    while left:
+        group, queue = set(), [left.pop()]
+        while queue:
+            x, y = q = queue.pop()
+            group.add(q)
+            near = {(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)} & left
+            left -= near
+            queue += near
+        if {things[p] for p in group} != {'K'}:
+            groups.append(group)
+    return groups
+
+
+def volume(pixels, feet=None, lift=0):
+    """What gives depth to a flat pose: the body pixels to darken, the shadow on the ground, and everything that is not body,
+    where the colours on the lower right edge of an object are followed by a quote, their darker tone.
+
+    The shadow lies on the last row, between and beside the [feet]: mid-jump those of the pose on the ground, and it shrinks
+    by as many pixels as the [lift]."""
+    body = {p for p, c in pixels.items() if c in 'Cc'}
+    things = {p: c for p, c in pixels.items() if c not in 'Cc'}
+    groups = objects(things)
+    shade = rim(body, pixels.keys())
+    for group in groups:
+        things |= {p: things[p] + "'" for p in rim({p for p in group if things[p] in SHADED}, group)}
+    low = [x for (x, y), c in (feet or pixels).items() if y >= HEIGHT - 2 and c not in LOOSE]
+    shadow = {(x, HEIGHT - 1) for x in range(min(low) + lift, max(low) + 1 - lift) if (x, HEIGHT - 1) not in pixels} if low else set()
+    return shade, shadow, things
+
+
 def colors_of(state):
-    """The colours of a state, for light and dark theme."""
+    """The colours of a state, for light and dark theme, each with its darker tone."""
     own = LUNCH if state == 'lunch' else [{'Y': color} for color in ACCESSORIES[state]] if state in ACCESSORIES else ({}, {})
-    return [base | dict(I=INK) | colors for base, colors in zip((LIGHT, DARK), own)]
+    themes = [base | dict(I=INK) | colors for base, colors in zip((LIGHT, DARK), own)]
+    return [tints | {f"{k}'": mix(t, LIGHT['K'], OBJECT_SHADE) for k, t in tints.items() if k in SHADED} for tints in themes]
 
 
 def mix(color, other, amount):
@@ -356,6 +403,33 @@ def cutout(name, x0, y0, x1, y1, background):
     return {(x - x0, y - y0) for y in range(y0, y1) for x in range(x0, x1) if rows[y][x][:3] != background}
 
 
+def sun():
+    """The disc with its tones: a darker edge on the lower right, like everything else under this light, and a lighter spot on the other side."""
+    disc = cutout('sun', 4, 2, 12, 10, '7d95b1')
+    return dict.fromkeys(disc, 0) | dict.fromkeys(rim(disc, disc), 1) | dict.fromkeys([(2, 1), (1, 2), (2, 2)], 2)
+
+
+def moon():
+    """The crescent, darker along its lower edge."""
+    crescent = {(x, y) for x, y in cutout('moon', 18, 3, 29, 15, '1d243b') if x < 8 or y > 6}
+    return dict.fromkeys(crescent, 0) | dict.fromkeys(rim(crescent, crescent), 1)
+
+
+def cloud(name, *box):
+    """A cloud, with its underside in the shade."""
+    puff = cutout(name, *box)
+    return dict.fromkeys(puff, 0) | {(x, y): 1 for x, y in puff if (x, y + 1) not in puff}
+
+
+def tones(name, theme, tint):
+    """The colours of what is in the sky [name], by tone: flat, the darker edge and the lighter spot. The sun turns towards
+    orange and the moon towards gold; the clouds towards the sky behind them."""
+    tints = SKY_TINTS[name][theme]
+    if tint == 2:
+        return {0: tints[2], 1: mix(tints[2], *(('f0563a', 0.26) if name in ('day', 'sunset') else ('e09a1f', 0.38))), 2: mix(tints[2], 'ffffff', 0.5)}
+    return {0: tints[tint], 1: mix(tints[tint], tints[0], 0.4)}
+
+
 def band(name, x, up):
     """The tint of the sky [up] rows above the ground. The columns count from the right, as in the app."""
     start = 0
@@ -372,27 +446,29 @@ def sky(name, width, all_poses):
     pixels = {(x, y): 1 if y >= SKY_HEIGHT - 2 else band(name, width - 1 - x, SKY_HEIGHT - 3 - y) for x in range(width) for y in range(SKY_HEIGHT)
              if x >= FADE or (x == 0 and y % 4 == 3) or (x == 1 and y % 2 == 0) or (x == 2 and y % 4 != 1)}
 
-    def put(shape, x, y, tint):
-        pixels.update({(x + i, up + y + j): tint for i, j in shape if 0 <= x + i < width})
+    def put(shape, x, y):
+        # Sun or moon: the flat tone is the tint itself, the others go with it.
+        pixels.update({(x + i, up + y + j): (2, tone) if tone else 2 for (i, j), tone in shape.items() if 0 <= x + i < width})
 
     narrow, wide = free < 10, free > 20
     if name == 'day':
-        put(cutout('sun', 4, 2, 12, 10, '7d95b1'), 5 if wide else 2, -2 if narrow else 2, 2)
+        put(sun(), 5 if wide else 2, -2 if narrow else 2)
         return pixels
     if name == 'sunset':
         # In the narrow one it would peek out from behind the mascot.
         if not narrow:
-            put(setting_sun(), 5 if wide else 2, VISIBLE - 2 - SETTING_ROWS, 2)
+            put(setting_sun(), 5 if wide else 2, VISIBLE - 2 - SETTING_ROWS)
         return pixels
-    moon = {(x, y) for x, y in cutout('moon', 18, 3, 29, 15, '1d243b') if x < 8 or y > 6}
+    crescent = moon()
     if narrow:
         # Here the big moon would end up behind the mascot: its own fits, the one from the formats without a sky.
-        moon = {p for p, c in all_poses['night'][0].items() if c == 'Y'}
-        moon = {(x - min(x for x, _ in moon), y - min(y for _, y in moon)) for x, y in moon}
+        small = {p for p, c in all_poses['night'][0].items() if c == 'Y'}
+        small = {(x - min(x for x, _ in small), y - min(y for _, y in small)) for x, y in small}
+        crescent = dict.fromkeys(small, 0) | dict.fromkeys(rim(small, small), 1)
     elif not wide:
-        moon = {(x, y) for x, y in moon if x < 10}
+        crescent = {(x, y): tone for (x, y), tone in crescent.items() if x < 10}
     if name != 'dusk':
-        put(moon, 8 if wide else 3 if narrow else 1, 2 if wide else 1 if narrow else 0, 2)
+        put(crescent, 8 if wide else 3 if narrow else 1, 2 if wide else 1 if narrow else 0)
     # A star touching the mascot, in any pose, would look like a smudge.
     mascot = {(x + width - WIDTH - RIGHT, y + VISIBLE - BELOW - HEIGHT) for state in SKIES[name].split() for p in all_poses[state] for x, y in p}
     stars = [(width - 9, 1), (width - 4, 5), (width - 15, 4), (width - 13, -4), (width - 5, -7), (width - 19, -9)]
@@ -401,13 +477,13 @@ def sky(name, width, all_poses):
     if name == 'dusk':
         stars = [(width - 9, 1), (width - 13, -4), (width - 5, -7)] + ([(free - 3, 3), (6, -5)] if wide else [])
     for x, y in stars:
-        if all((x + i, y + j) not in mascot and pixels.get((x + i, up + y + j)) != 2 for i in (-1, 0, 1) for j in (-1, 0, 1)):
+        if all((x + i, y + j) not in mascot and pixels.get((x + i, up + y + j)) not in (2, (2, 1)) for i in (-1, 0, 1) for j in (-1, 0, 1)):
             pixels[x, up + y] = 4 if name == 'dusk' else 3
     return pixels
 
 
 def setting_sun():
-    return {(x, y) for x, y in cutout('sun', 4, 2, 12, 10, '7d95b1') if y < SETTING_ROWS}
+    return {(x, y): tone for (x, y), tone in sun().items() if y < SETTING_ROWS}
 
 
 def suffix(name):
@@ -465,7 +541,7 @@ def clouds(pieces):
     strip = {}
     for n in range((PANORAMA + 2 * CLOUD_SPACING) // CLOUD_SPACING):
         shape, y = (pieces['cloud'][0], 2) if n % 2 else (pieces['big_cloud'][0], 0)
-        strip |= {(n * CLOUD_SPACING + 5 + x, y + j): 0 for x, j in shape}
+        strip |= {(n * CLOUD_SPACING + 5 + x, y + j): tone for (x, j), tone in shape.items()}
     return strip
 
 
@@ -730,19 +806,35 @@ def shots(state):
     return [tuple(map(int, shot.split(':'))) for shot in STATES[state].split()]
 
 
+def jump(state, frames, n):
+    """Mid-jump the shadow stays where the feet were, and shrinks: the arguments of volume() for the pose [n]."""
+    return (frames[0], n) if state == 'party' else (None, 0)
+
+
+def composed(pixels, tints, backdrop, feet=None, lift=0, scale=1):
+    """A pose as it ends up looking, on a flat backdrop: what the layers of mascot() add up to."""
+    shade, shadow, things = volume(pixels, feet, lift)
+    look = {p: tints[c.upper()] for p, c in (pixels | things).items()}
+    look |= {p: mix(look[p], LIGHT['K'], SHADE) for p in shade} | {p: mix(backdrop, LIGHT['K'], SHADE) for p in shadow}
+    return rows(look, {t: t for t in look.values()}, backdrop + 'ff', scale)
+
+
 def previews(folder):
     folder.mkdir(exist_ok=True)
     all_poses, shapes = [], poses()
     shapes |= {f'octopus-{state}': frames for state, frames in octopus_poses(shapes).items()}
     for name, frames in shapes.items():
         state = name.removeprefix('octopus-')
-        frames = [{p: c.upper() for p, c in pixels.items()} for pixels in frames]
         light, dark = colors_of(state)
-        row = frames + [{}] * (8 - len(frames))
-        all_poses += side_by_side(*[rows(p, light, 'ffffffff', 12) for p in row]) + side_by_side(*[rows(p, dark, '0d0c22ff', 12) for p in row])
+
+        def both(scale, count=len(frames)):
+            return [[composed(p, tints, backdrop, *jump(state, frames, n), scale) if p else rows({}, {}, backdrop + 'ff', scale)
+                     for n, p in enumerate(frames + [{}] * (count - len(frames)))] for tints, backdrop in ((light, 'ffffff'), (dark, '0d0c22'))]
+
+        all_poses += [line for theme in both(12, 8) for line in side_by_side(*theme)]
         if state not in STATES:
             continue
-        images = [side_by_side(rows(p, light, 'ffffffff', 16), rows(p, dark, '0d0c22ff', 16)) for p in frames]
+        images = [side_by_side(*pair) for pair in zip(*both(16))]
         png(folder / f'mascot-{name}.png', [images[n] for n, _ in shots(state)], [ms for _, ms in shots(state)])
     png(folder / 'mascot-poses.png', [all_poses])
 
@@ -753,8 +845,9 @@ HEADER = '''<?xml version="1.0" encoding="utf-8"?>
 
 
 def bitmap(name, tint=''):
-    """Unfiltered, so the pixels stay crisp. The tint is a colour of the coat, set by the theme of whoever shows it."""
-    return f'<bitmap android:antialias="false" android:filter="false" android:src="@drawable/{name}"' + (f' android:tint="?attr/{tint}"' if tint else '') + ' />'
+    """Unfiltered, so the pixels stay crisp. The tint is a colour of the coat, set by the theme of whoever shows it, or a colour of its own."""
+    tint = tint and f' android:tint="{tint if tint.startswith("@") else f"?attr/{tint}"}"'
+    return f'<bitmap android:antialias="false" android:filter="false" android:src="@drawable/{name}"{tint} />'
 
 
 def still(name):
@@ -842,18 +935,18 @@ def resources(res):
         for width in WIDTHS:
             pixels = sky(name, width, every_pose)
             for folder, tints in zip(('drawable-nodpi', 'drawable-night-nodpi'), SKY_TINTS[name]):
-                png(res / folder / f'sky_{name}_{width}_0.png',
-                    [rows(pixels, dict(enumerate(tints)), width=width, height=SKY_HEIGHT)])
+                png(res / folder / f'sky_{name}_{width}_0.png', [rows(pixels, dict(enumerate(tints)) | {
+                    (2, tone): tint for tone, tint in tones(name, folder == 'drawable-night-nodpi', 2).items()}, width=width, height=SKY_HEIGHT)])
             (res / 'drawable' / f'sky_{name}_{width}.xml').write_text(still(f'sky_{name}_{width}_0'))
             motion = f'sky_motion_{name}_{width}'
             write_motion(res, motion, movement(name, width, pixels), width)
     # The loose pieces: in the app the sky is as wide as the screen and is put together there.
     pieces = dict(
-        sun=(cutout('sun', 4, 2, 12, 10, '7d95b1'), 'day', 2),
-        cloud=(cutout('sun', 31, 3, 44, 8, '7d95b1'), 'day', 3),
-        big_cloud=(cutout('clouds', 33, 7, 47, 14, '808f9a'), 'day', 3),
-        shooting_star=({(0, 0), (1, 0), (2, 1)}, 'evening', 3),
-        moon=({(x, y) for x, y in cutout('moon', 18, 3, 29, 15, '1d243b') if x < 8 or y > 6}, 'evening', 2),
+        sun=(sun(), 'day', 2),
+        cloud=(cloud('sun', 31, 3, 44, 8, '7d95b1'), 'day', 3),
+        big_cloud=(cloud('clouds', 33, 7, 47, 14, '808f9a'), 'day', 3),
+        shooting_star=(dict.fromkeys([(0, 0), (1, 0), (2, 1)], 0), 'evening', 3),
+        moon=(moon(), 'evening', 2),
     )
     pieces['clouds'] = (clouds(pieces), 'day', 3)
     pieces['setting_sun'] = (setting_sun(), 'sunset', 2)
@@ -871,10 +964,10 @@ def resources(res):
         write_motion(res, f'sky_motion_{name}_panorama', panorama_movement(name, pixels), PANORAMA, fade=0)
     for i, folder in enumerate(('drawable-nodpi', 'drawable-night-nodpi')):
         for name, (shape, when, tint) in pieces.items():
-            if i and len(set(t[tint] for t in SKY_TINTS[when])) == 1:
+            if i and tones(when, 0, tint) == tones(when, 1, tint):
                 continue  # Same by day and by night: one is enough.
             png(res / folder / f'sky_piece_{name}.png', [rows(
-                dict.fromkeys(shape, 0), {0: SKY_TINTS[when][i][tint]},
+                shape, tones(when, i, tint),
                 width=PANORAMA + 2 * CLOUD_SPACING if name.startswith('clouds') else max(x for x, _ in shape) + 1, height=max(y for _, y in shape) + 1)])
         colors = {f'sky_{q}_{n}': SKY_TINTS[q][i][k] for q in ('day', *SKY_BANDS, 'evening') for k, n in enumerate(('background', 'ground'))}
         colors |= {f'sky_{q}_band_{n}': SKY_TINTS[q][i][5 + n] for q, bands in SKY_BANDS.items() for n in range(len(bands))}
@@ -942,7 +1035,7 @@ def resources(res):
                 png(res / folder / f'{name}_{n}.png', [rows(pixels, {t: t for t in pixels.values()}, width=PANORAMA, height=ROOM_HEIGHT)])
         for state in LEFT_BEHIND:
             for n, pixels in enumerate(left_frames[state]):
-                png(res / folder / f'mascot_left_{state}_{n}.png', [rows(pixels, colors_of(state)[i] | LEFT_TINTS[i])])
+                png(res / folder / f'mascot_left_{state}_{n}.png', [rows(volume(pixels)[2], colors_of(state)[i] | LEFT_TINTS[i])])
     for name in ROOM_FRAMES:
         (res / 'drawable' / f'{name}.xml').write_text(still(f'{name}_0'))
     cooler(res)
@@ -993,7 +1086,8 @@ def cooler(res):
 
 
 def mascot(res, all_poses, octopuses):
-    """Three layers per pose: body and marking in white, tinted by the coat, and the rest in its own colours.
+    """The layers of a pose: body and marking in white, tinted by the coat, and the rest in its own colours. Under them the shadow
+    on the ground, and between body and objects the shade on the body: both in white, tinted with see-through ink.
 
     A widget sees one coat through one layout per colour: its theme sets the tints, and the layout of the state goes inside."""
     android = 'xmlns:android="http://schemas.android.com/apk/res/android"'
@@ -1005,20 +1099,27 @@ def mascot(res, all_poses, octopuses):
             marked = marked_by(state, frames)
             for n, pixels in enumerate(frames):
                 pose = f'{prefix}_{state}_{n}'
-                details = {p: c for p, c in pixels.items() if c not in 'Cc'}
+                shade, shadow, details = volume(pixels, *jump(state, frames, n))
+                for layer, where in (('shade', shade), ('shadow', shadow)):
+                    if where:
+                        png(res / 'drawable-nodpi' / f'{pose}_{layer}.png', [rows(dict.fromkeys(where, 'C'), white)])
                 light, dark = [rows(details, tints) for tints in colors_of(state)]
                 png(res / 'drawable-nodpi' / f'{pose}_details.png', [light])
                 if dark != light:
                     png(res / 'drawable-night-nodpi' / f'{pose}_details.png', [dark])
                 png(res / 'drawable-nodpi' / f'{pose}_body.png', [rows({p: 'C' for p, c in pixels.items() if c in 'Cc'}, white)])
-                for mark, shade in marks.items():
-                    layers = [bitmap(f'{pose}_body', 'mascotBody')]
+                for mark, tone in marks.items():
+                    # The shadow has a name: whoever lifts the mascot off the ground, as the app does when it hops, can leave it out.
+                    layers = [f'<item android:id="@+id/mascot_shadow">{bitmap(f"{pose}_shadow", "@color/mascot_shade")}</item>'] if shadow else []
+                    layers.append(f'<item>{bitmap(f"{pose}_body", "mascotBody")}</item>')
                     if marked[n][mark]:
                         png(res / 'drawable-nodpi' / f'{pose}_{mark}_mark.png', [rows(dict.fromkeys(marked[n][mark], 'C'), white)])
-                        layers.append(bitmap(f'{pose}_{mark}_mark', f'mascot{shade.capitalize()}'))
-                    layers.append(bitmap(f'{pose}_details'))
-                    (res / 'drawable' / f'{pose}_{mark}.xml').write_text(HEADER.format('Body, marking and the rest.') + f'<layer-list {android}>\n' + ''.join(
-                        f'    <item>{layer}</item>\n' for layer in layers) + '</layer-list>\n')
+                        layers.append(f'<item>{bitmap(f"{pose}_{mark}_mark", f"mascot{tone.capitalize()}")}</item>')
+                    if shade:
+                        layers.append(f'<item>{bitmap(f"{pose}_shade", "@color/mascot_shade")}</item>')
+                    layers.append(f'<item>{bitmap(f"{pose}_details")}</item>')
+                    (res / 'drawable' / f'{pose}_{mark}.xml').write_text(HEADER.format('Shadow, body, marking, shade and the rest.') + f'<layer-list {android}>\n' + ''.join(
+                        f'    {layer}\n' for layer in layers) + '</layer-list>\n')
             for n in ALONE.get(state, (0,)):
                 arrays.setdefault(f'mascot_{state}_{n}', []).extend(f'@drawable/{prefix}_{state}_{min(n, len(frames) - 1)}_{mark}' for mark in marks)
             if state not in STATES:
@@ -1054,6 +1155,7 @@ def mascot(res, all_poses, octopuses):
         colors = [(f'mascot_{name}_{part}', coat(name)[i][part]) for name in COATS for part in parts]
         lines = [f'<color name="{n}">#{t.upper()}</color>' for n, t in colors if not i or n.endswith('_body')]
         if not i:
+            lines.append(f'<color name="mascot_shade">#{round(SHADE * 255):02X}{LIGHT["K"].upper()}</color>')
             lines = [f'<attr name="mascot{part.capitalize()}" format="color" />' for part in parts] + lines + ['<style name="Mascot" />']
             for name in COATS:
                 lines += [f'<style name="Mascot.{name.capitalize()}">'] + [f'    <item name="mascot{part.capitalize()}">@color/mascot_{name}_{part}</item>' for part in parts] + ['</style>']
