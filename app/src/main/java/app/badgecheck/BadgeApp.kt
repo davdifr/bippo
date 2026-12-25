@@ -23,7 +23,7 @@ class BadgeApp : Application() {
     private val db by lazy { Room.databaseBuilder(this, BadgeDatabase::class.java, "badgecheck.db").build() }
     private val alerts by lazy { Alerts(this) }
 
-    val water by lazy { WaterBreak(this, db.glasses(), settings, alerts, scope) }
+    val water by lazy { WaterBreak(this, db.glasses(), db.workdays(), settings, alerts, scope) }
     val timeClock by lazy { TimeClock(this, db, settings, calendar, alerts, geofence, water, scope) }
 
     val settings by lazy { SettingsStore(this) }

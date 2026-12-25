@@ -49,6 +49,7 @@ import app.badgecheck.domain.alertOngoing
 import app.badgecheck.domain.arrivalToConfirm
 import app.badgecheck.domain.confirmedLate
 import app.badgecheck.domain.dayView
+import app.badgecheck.domain.isFree
 import app.badgecheck.domain.missingDays
 import app.badgecheck.domain.monday
 import app.badgecheck.domain.text
@@ -130,7 +131,7 @@ fun TodayScreen(mood: Mood?, time: LocalDateTime, nuggetInFlight: Boolean, onEdi
                     // While the day loads nobody knows yet whether its button will be the filled one.
                     val dayCalls = loadedToday?.let { dayView(it.workday, now, prefs ?: AppSettings()).calls(mood?.leisure == true) } ?: true
                     WaterSection(
-                        drunk.size, settings.waterGoal, nextGlass(drunk, reminder, now, settings), now, mayCall = !dayCalls,
+                        drunk.size, settings.waterGoal, nextGlass(drunk, reminder, now, settings, settings.isFree(loadedToday?.workday, now.toLocalDate())), now, mayCall = !dayCalls,
                         onDrink = { app.scope.launch { app.water.drink(fromApp = true) } },
                         onUndo = { app.scope.launch { app.water.undo() } },
                     )

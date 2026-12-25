@@ -148,7 +148,7 @@ private class CoffeeSample(private val n: Int, private val pause: Break, private
 
     override suspend fun provideGlance(context: Context, id: GlanceId) = provideContent {
         // Every text the widget can show, one after the other.
-        val next = listOf(NextGlass.At(LocalDateTime.of(2026, 12, 22, 11, 10)), NextGlass.Now, NextGlass.Tomorrow, NextGlass.Done)
+        val next = listOf(NextGlass.At(LocalDateTime.of(2026, 12, 22, 11, 10)), NextGlass.Now, NextGlass.Tomorrow, NextGlass.Done, NextGlass.Free)
         CoffeeContent(pause, n + if (n == 7) 1 else 0, 8, next[n % 4], sky, look, animated)
     }
 }

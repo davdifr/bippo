@@ -12,6 +12,7 @@ import app.badgecheck.domain.WAIT_MINUTES
 import app.badgecheck.domain.WATER_LATER_MINUTES
 import app.badgecheck.domain.WaterReminder
 import app.badgecheck.domain.at
+import app.badgecheck.domain.isFree
 import app.badgecheck.domain.isWaiting
 import app.badgecheck.domain.nextDrink
 import app.badgecheck.domain.waterInterval
@@ -49,6 +50,7 @@ private const val DOUBLE_TAP_SECONDS = 3L
 class WaterBreak(
     private val context: Context,
     private val glasses: GlassDao,
+    private val workdays: WorkdayDao,
     private val settings: SettingsStore,
     private val alerts: Alerts,
     private val scope: CoroutineScope,
@@ -108,8 +110,10 @@ class WaterBreak(
     private suspend fun plan(now: LocalDateTime, prefs: AppSettings, busy: Boolean) {
         val today = glasses.read(now.toLocalDate())
         val reminder = settings.readWater()
-        val next = nextDrink(today, reminder, now, prefs)
-        if (next == null) alerts.cancelWater()
+        val free = prefs.isFree(workdays.read(now.toLocalDate()), now.toLocalDate())
+        val next = nextDrink(today, reminder, now, prefs, free)
+        // A day that has just become free takes back what it had asked.
+        if (next == null || free) alerts.cancelWater()
         if (next != null && next <= now && !busy) {
             val asked = WaterReminder(asked = now)
             settings.saveWater(asked)
@@ -117,11 +121,11 @@ class WaterBreak(
             move(prefs, Trip::call)
             return schedule(now.plusMinutes(WAIT_MINUTES), now)
         }
-        val waiting = next != null && !busy && reminder.isWaiting(today, now)
+        val waiting = next != null && !busy && !free && reminder.isWaiting(today, now)
         if (waiting) restore(prefs) else move(prefs, Trip::giveUp)
         val moment = when {
             // Turned off nobody asks, but the break room says when the next glass is: at that time it has to change.
-            next == null -> nextDrink(today, reminder, now, prefs.copy(water = true))?.let { due ->
+            next == null -> nextDrink(today, reminder, now, prefs.copy(water = true), free)?.let { due ->
                 if (due > now) due else now.toLocalDate().atTime(prefs.waterEnd)
             }?.takeIf { it > now && context.hasBreakRoom() }
             next <= now -> now.plusMinutes(BUSY_MINUTES)

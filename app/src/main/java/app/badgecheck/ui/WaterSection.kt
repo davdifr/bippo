@@ -52,6 +52,7 @@ fun WaterSection(glasses: Int, goal: Int, next: NextGlass, now: LocalDateTime, m
             is NextGlass.At -> "Il prossimo alle ${next.moment.toLocalTime().text()}, tra ${duration(minutesUntil(now, next.moment))}."
             NextGlass.Tomorrow -> "Per oggi basta così, si riprende domani."
             NextGlass.Done -> "Obiettivo di oggi raggiunto."
+            NextGlass.Free -> "Oggi nessun promemoria: bevi quando vuoi."
         },
         // Not in pink: on this screen that is the time to leave.
         color = if (due) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,

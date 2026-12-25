@@ -26,6 +26,21 @@ class WaterTest {
     }
 
     @Test
+    fun `on a day off it keeps quiet, unless one is at work`() {
+        val christmas = at("10:00", 25)
+        assertTrue(prefs.isFree(null, christmas.toLocalDate()))
+        assertEquals(at("09:00", 26), nextDrink(emptyList(), none, christmas, prefs, free = true))
+        assertEquals(NextGlass.Free, nextGlass(emptyList(), none, christmas, prefs, free = true))
+        // The glasses count all the same, up to the goal.
+        assertEquals(NextGlass.Done, nextGlass(glasses("09:00", "09:10", "09:20", "09:30", "09:40", "09:50"), none, at("10:00"), prefs, free = true))
+        val working = Workday(christmas.toLocalDate(), WorkMode.OFFICE, clockIn = LocalTime.of(8, 30))
+        assertFalse(prefs.isFree(working, christmas.toLocalDate()))
+        // On vacation too, and on an ordinary day never.
+        assertTrue(prefs.isFree(Workday(at("10:00").toLocalDate(), WorkMode.ABSENT, note = "Ferie"), at("10:00").toLocalDate()))
+        assertFalse(prefs.isFree(null, at("10:00").toLocalDate()))
+    }
+
+    @Test
     fun `turned off it never asks`() = assertNull(nextDrink(emptyList(), none, at("10:00"), AppSettings()))
 
     @Test

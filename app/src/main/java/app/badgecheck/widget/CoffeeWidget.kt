@@ -54,6 +54,7 @@ import app.badgecheck.domain.MascotLook
 import app.badgecheck.domain.NextGlass
 import app.badgecheck.domain.coolerLevel
 import app.badgecheck.domain.glassCount
+import app.badgecheck.domain.isFree
 import app.badgecheck.domain.Sky
 import app.badgecheck.domain.sky
 import app.badgecheck.domain.nextGlass
@@ -76,6 +77,7 @@ class CoffeeWidget : GlanceAppWidget() {
         timeClock.refreshNow()
         val initialGlasses = water.observe(timeClock.now.value.toLocalDate()).first()
         val initialReminder = settings.readWater()
+        val initialWorkday = timeClock.observe(timeClock.now.value.toLocalDate()).first()
         provideContent {
             val state by water.state.collectAsState()
             val now by timeClock.now.collectAsState()
@@ -84,7 +86,8 @@ class CoffeeWidget : GlanceAppWidget() {
             val glasses = remember(today) { water.observe(today) }.collectAsState(initialGlasses).value.filter { it.date == today }
             val prefs by settings.flow.collectAsState(initialPrefs)
             val reminder by settings.waterReminder.collectAsState(initialReminder)
-            CoffeeContent(state, glasses.size, prefs.waterGoal, nextGlass(glasses, reminder, now, prefs), sky(now), prefs.mascot ?: MascotLook.ORIGINAL, context.animationsEnabled)
+            val workday = remember(today) { timeClock.observe(today) }.collectAsState(initialWorkday).value?.takeIf { it.date == today }
+            CoffeeContent(state, glasses.size, prefs.waterGoal, nextGlass(glasses, reminder, now, prefs, prefs.isFree(workday, today)), sky(now), prefs.mascot ?: MascotLook.ORIGINAL, context.animationsEnabled)
         }
     }
 }
@@ -126,6 +129,7 @@ internal fun CoffeeContent(state: Break, glasses: Int, goal: Int, next: NextGlas
                 }
                 NextGlass.Tomorrow -> Title("Acqua domani", titleSize)
                 NextGlass.Done -> Title("Fatto per oggi", titleSize)
+                NextGlass.Free -> Title("Giorno libero", titleSize)
             }
         }
         Text("${glassCount(glasses, goal)} bicchieri", maxLines = 1, style = TextStyle(WidgetColors.secondary, 13.sp))
