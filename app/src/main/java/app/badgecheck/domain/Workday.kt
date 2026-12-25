@@ -12,7 +12,11 @@ import java.time.LocalTime
 const val DEFAULT_DURATION = 525
 
 /** [stored] is the value in the database, unchanged since the first version. */
-enum class WorkMode(val stored: String) { OFFICE("SEDE"), REMOTE("SMART_WORKING"), ABSENT("ASSENTE") }
+enum class WorkMode(val stored: String, val label: String) {
+    OFFICE("SEDE", "In sede"),
+    REMOTE("SMART_WORKING", "Smart working"),
+    ABSENT("ASSENTE", "Assente"),
+}
 
 /** [stored] is the value in the database, unchanged since the first version. */
 enum class Origin(val stored: String) { CONFIRMED("CONFERMATA"), ESTIMATED("STIMATA"), CORRECTED("CORRETTA") }

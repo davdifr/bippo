@@ -51,7 +51,14 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.badgecheck.R
 import app.badgecheck.badgeApp
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import androidx.core.content.FileProvider
 import app.badgecheck.domain.Absence
+import app.badgecheck.domain.csv
+import app.badgecheck.domain.csvName
+import java.io.File
 import app.badgecheck.domain.AppSettings
 import app.badgecheck.domain.HourBank
 import app.badgecheck.domain.WorkMode
@@ -147,11 +154,38 @@ fun HistoryScreen(onDay: (LocalDate) -> Unit) {
             }
             Legend()
             FromCalendar(absences.filterKeys { YearMonth.from(it) == month })
-            Totals(workdays.filter { YearMonth.from(it.date) == month }, hourBank)
+            val ofMonth = workdays.filter { YearMonth.from(it.date) == month }
+            Totals(ofMonth, hourBank)
+            if (ofMonth.isNotEmpty()) {
+                val context = LocalContext.current
+                TextLink("Esporta il mese", Modifier.padding(horizontal = 8.dp)) { shareMonth(context, month, ofMonth) }
+            }
             WeeksSection(weeks, workdays)
         }
     }
 }
+
+/**
+ * Hands the month over as a file to whichever app the user picks: nothing leaves the phone before that. It is written in
+ * the cache, which Android empties on its own and no backup copies.
+ */
+private fun shareMonth(context: Context, month: YearMonth, workdays: List<Workday>) {
+    val file = File(context.cacheDir, "$EXPORT_FOLDER/${csvName(month)}")
+    file.parentFile?.mkdirs()
+    file.writeText(csv(workdays))
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+    val send = Intent(Intent.ACTION_SEND)
+        .setType("text/csv")
+        .putExtra(Intent.EXTRA_STREAM, uri)
+        .putExtra(Intent.EXTRA_SUBJECT, "Ore di ${month.format(MONTH)}")
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    // Without it the sheet cannot show which file it is about to send.
+    send.clipData = ClipData.newRawUri(null, uri)
+    context.startActivity(Intent.createChooser(send, null))
+}
+
+/** The same as in res/xml/exports.xml. */
+private const val EXPORT_FOLDER = "export"
 
 /** Weekends stand in for the chosen days until the settings have been read. */
 internal fun restDay(date: LocalDate, prefs: AppSettings?): Boolean = !(prefs ?: AppSettings()).isWorkingDay(date)
@@ -235,13 +269,6 @@ private fun ModeIcon(mode: WorkMode) {
     }
     Icon(painterResource(icon), contentDescription = null, Modifier.size(MODE_ICON))
 }
-
-val WorkMode.label: String
-    get() = when (this) {
-        WorkMode.OFFICE -> "In sede"
-        WorkMode.REMOTE -> "Smart working"
-        WorkMode.ABSENT -> "Assente"
-    }
 
 @Composable
 private fun Legend() {

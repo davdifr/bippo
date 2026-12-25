@@ -64,6 +64,8 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
+    // For FileProvider, which lends the exported month to another app.
+    implementation(libs.core)
     implementation(libs.lifecycle.runtime.compose)
     testImplementation(libs.junit)
 }
