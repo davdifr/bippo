@@ -48,7 +48,7 @@ fun shortHoliday(name: String): String = when (name) {
 }
 
 /** Meeus's Gregorian algorithm. */
-private fun easter(year: Int): LocalDate {
+internal fun easter(year: Int): LocalDate {
     val a = year % 19
     val b = year / 100
     val c = year % 100

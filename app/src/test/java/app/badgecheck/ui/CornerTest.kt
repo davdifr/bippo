@@ -1,6 +1,7 @@
 package app.badgecheck.ui
 
 import app.badgecheck.domain.Decoration
+import app.badgecheck.domain.Festivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -85,5 +86,33 @@ class CornerTest {
     @Test fun `everything fits a 360 dp screen, beside the moon`() {
         // 60 columns: two of margin, the moon, the corner, the mascot, one of margin.
         assertTrue(2 + 11 + corner(all, snug = true).width + 19 + 1 <= 60)
+    }
+
+    @Test fun `what a feast day brings stands past everything else, a pixel away`() {
+        val tree = Festivity.CHRISTMAS.things.first()
+        for (things in sets) for (snug in listOf(false, true)) {
+            val plain = corner(things, snug)
+            val festive = corner(things, snug, guest = tree)
+            assertEquals(plain.places, festive.places)
+            val spot = festive.guest!!
+            assertEquals(0, spot.lift)
+            // A pixel from what comes before it, the mascot included; right beside the table where room is short.
+            val gap = if (snug && Decoration.PLANT !in things && plain.table != null) 0 else 1
+            assertEquals("$things $snug", plain.width + gap + tree.width, festive.width)
+            assertEquals(-festive.width, spot.x)
+        }
+        assertNull(corner(all).guest)
+    }
+
+    @Test fun `where not even that fits it takes the place of the plant`() {
+        val tree = Festivity.CHRISTMAS.things.first()
+        val instead = corner(all, snug = true, guest = tree, instead = true)
+        assertFalse(Decoration.PLANT in instead.places)
+        assertEquals(corner(all, snug = true).places[Decoration.PLANT], instead.guest)
+        // As wide as the plant, so the corner is no wider than without it: it fits wherever that did.
+        assertEquals(corner(all, snug = true).width, instead.width)
+        Festivity.entries.flatMap { it.things }.forEach { assertTrue(it.width <= Decoration.PLANT.art.width) }
+        // Without a guest there is nothing to make room for.
+        assertEquals(corner(all, snug = true).places, corner(all, snug = true, instead = true).places)
     }
 }

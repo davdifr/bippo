@@ -75,7 +75,9 @@ import app.badgecheck.domain.Break
 import app.badgecheck.domain.BreakStep
 import app.badgecheck.domain.Decoration
 import app.badgecheck.domain.LavaColor
+import app.badgecheck.domain.Festivity
 import app.badgecheck.domain.MascotForm
+import app.badgecheck.domain.festivity
 import app.badgecheck.domain.MascotLook
 import app.badgecheck.domain.Mood
 import app.badgecheck.domain.Side
@@ -111,6 +113,7 @@ private val LARGE_PIXEL = 10.dp
 /** The confetti: how many, over how many steps the shower runs out, and the colours of the mascot's objects. */
 private const val CONFETTI = 48
 private const val FALL_STEPS = 70
+private val SNOW = Color(0xF2FFFFFF)
 private val CONFETTI_COLORS = listOf(Palette.sun, Color(0xFFF0563A), Color(0xFF3F7CF0), Color(0xFF3F9F4F))
 
 /** Rows of sky: with the mascot, and on the screens where it is only a frame. */
@@ -200,7 +203,11 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
     val shootingStar = ImageBitmap.imageResource(R.drawable.sky_piece_shooting_star)
     val motion = skyMotion(night)
     val frames = decorationFrames(decorations, sky.isDark)
-    val fallStep = confettiFall(mood == Mood.PARTY && (nugget.intValue < 0 || nuggetCounted(nugget.intValue)))
+    val festivity = if (withMascot) festivity(time.toLocalDate()) else null
+    val fallStep = confettiFall(mood == Mood.PARTY && (nugget.intValue < 0 || nuggetCounted(nugget.intValue)), festivity == Festivity.NEW_YEAR)
+    // What moves on a feast day, the lights of the tree and the snow, goes by the same clock.
+    val festiveStep = festiveStep(festivity == Festivity.CHRISTMAS)
+    val guest = festivity?.things?.let { it.getOrNull(if (festiveStep < 0) 0 else festiveStep / LIGHTS_TURN % it.size) }
     val clouds = when (sky) {
         Sky.SUNSET -> listOf(R.drawable.sky_piece_cloud_sunset, R.drawable.sky_piece_big_cloud_sunset)
         Sky.DUSK -> listOf(R.drawable.sky_piece_cloud_dusk, R.drawable.sky_piece_big_cloud_dusk)
@@ -210,9 +217,17 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
         val columns = ceil(constraints.maxWidth / pixel.toFloat()).toInt()
         val usedColumns = with(density) { minOf(columns, column.roundToPx() / pixel) }
         val left = (columns - usedColumns) / 2
-        val roomy = remember(decorations) { corner(decorations) }
+        val roomy = remember(decorations, festivity) { corner(decorations, guest = guest) }
         val snug = 2 * SIDE_MARGIN + SKY_BODY + 1 + roomy.width + MASCOT_WIDTH > usedColumns
-        val corner = if (snug) remember(decorations) { corner(decorations, snug = true) } else roomy
+        val corner = if (snug) {
+            remember(decorations, festivity, usedColumns) {
+                val close = corner(decorations, snug = true, guest = guest)
+                // Not even close together: for the day the guest takes the place of the plant.
+                if (SNUG_SKY_MARGIN + SKY_BODY + close.width + MASCOT_WIDTH + SNUG_MASCOT_MARGIN > usedColumns) corner(decorations, snug = true, guest = guest, instead = true) else close
+            }
+        } else {
+            roomy
+        }
         val skyMargin = if (snug) SNUG_SKY_MARGIN else SIDE_MARGIN
         val mascot = IntOffset(left + usedColumns - MASCOT_WIDTH - if (snug) SNUG_MASCOT_MARGIN else SIDE_MARGIN, TALL_SKY + 1 - MASCOT_HEIGHT)
         fun Spot.of(art: PixelArt) = IntOffset(mascot.x + x, mascot.y + MASCOT_HEIGHT - lift - art.height)
@@ -247,6 +262,7 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
                         corner.places.forEach { (thing, spot) -> add(IntRect(spot.of(thing.art), IntSize(thing.art.width, thing.art.height))) }
                         // No star between the legs of the table either.
                         corner.table?.let { add(IntRect(it.spot.of(it.art), IntSize(it.art.width, it.art.height))) }
+                        if (guest != null) corner.guest?.let { add(IntRect(it.of(guest), IntSize(guest.width, guest.height))) }
                     }
                 }
                 if (night) {
@@ -277,6 +293,8 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
                         val art = thing.frames[frames[thing] ?: 0].art
                         grid.draw(art, spot.of(art), lit = sky.isDark, lava = lava)
                     }
+                    if (guest != null) corner.guest?.let { grid.draw(guest, it.of(guest)) }
+                    if (festiveStep >= 0) grid.snow(festiveStep, columns, groundRow)
                 }
                 if (withMascot && fallStep >= 0) grid.confetti(fallStep, columns, groundRow)
             } },
@@ -420,21 +438,61 @@ private fun decorationFrames(decorations: Set<Decoration>, dark: Boolean): Map<D
     return current
 }
 
-/** The step of the confetti shower once the party starts; -1 when nothing is falling. */
+/** The step of the confetti shower once the party starts; -1 when nothing is falling. On a [festive] day it comes back every so often. */
 @Composable
-private fun confettiFall(party: Boolean): Int {
+private fun confettiFall(party: Boolean, festive: Boolean): Int {
     var step by remember { mutableIntStateOf(-1) }
     val viewContext = LocalContext.current
-    LaunchedEffect(party) {
-        if (party && viewContext.animationsEnabled) {
-            // Whether there is a nugget to wait for is known a moment after the party starts.
-            delay(300)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(party, festive, lifecycle) {
+        suspend fun shower() {
             for (n in 0..FALL_STEPS) {
                 step = n
                 delay(80)
             }
+            step = -1
+        }
+        if (party && viewContext.animationsEnabled) {
+            // Whether there is a nugget to wait for is known a moment after the party starts.
+            delay(300)
+            shower()
+        } else if (festive && viewContext.animationsEnabled) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    delay(1_200)
+                    shower()
+                    delay(FESTIVE_PAUSE_MILLIS)
+                }
+            }
         }
         step = -1
+    }
+    return step
+}
+
+/** How long the sky stays clear between two showers of the new year. */
+private const val FESTIVE_PAUSE_MILLIS = 24_000L
+
+/** One step of the snow, and how many of them the lights of the tree stay as they are. */
+private const val SNOW_MILLIS = 320L
+private const val LIGHTS_TURN = 3
+
+/** Counts up while it is [snowing] and the app is in view; -1 otherwise, and with animations turned off. */
+@Composable
+private fun festiveStep(snowing: Boolean): Int {
+    var step by remember { mutableIntStateOf(-1) }
+    val viewContext = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(snowing, lifecycle) {
+        step = -1
+        if (snowing && viewContext.animationsEnabled) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    step = (step + 1) % 1_000_000
+                    delay(SNOW_MILLIS)
+                }
+            }
+        }
     }
     return step
 }
@@ -473,6 +531,18 @@ internal class PixelGrid(private val canvas: DrawScope, private val pixel: Int, 
             val y = minOf(step - n * 7 % 32 - 4, groundRow - 1 + n % 2)
             val x = (n * 37 + 11) % columns + if (y < groundRow - 1) (step + n) / 3 % 2 else 0
             if (y >= -4) plot(CONFETTI_COLORS[n % CONFETTI_COLORS.size], x, y)
+        }
+    }
+
+    /** Sparse and unhurried, some flakes slower than others; each sways a little and is gone as it reaches the grass. */
+    fun snow(step: Int, columns: Int, groundRow: Int) {
+        val fall = groundRow + 4
+        for (n in 0 until columns / 3) {
+            val travelled = step / (1 + n % 2) + n * 5
+            val y = travelled % fall - 3
+            // A new column at every fall, or the same flakes would be seen coming down again.
+            val x = (n * 37 + 11 + travelled / fall * 13 + (step / 5 + n) % 2) % columns
+            if (y < groundRow) plot(SNOW, x, y)
         }
     }
 
