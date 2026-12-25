@@ -9,7 +9,7 @@ import org.junit.Test
 
 class DecorationArtTest {
     @Test fun `every frame has the size of the first, or it would jump`() {
-        for (decoration in Decoration.entries) for (frame in decoration.frames) {
+        for (decoration in Decoration.entries) for (frame in decoration.frames + decoration.frames(dark = true)) {
             assertEquals("$decoration", decoration.art.height, frame.art.height)
             assertTrue("$decoration", frame.art.rows.all { it.length == decoration.art.width })
             assertTrue("$decoration", frame.duration > 0)
@@ -17,7 +17,7 @@ class DecorationArtTest {
     }
 
     @Test fun `every pixel has a colour`() {
-        for (decoration in Decoration.entries) for (frame in decoration.frames) {
+        for (decoration in Decoration.entries) for (frame in decoration.frames + decoration.frames(dark = true)) {
             frame.art.rows.joinToString("").filter { it != '.' }.forEach { assertNotNull("$decoration $it", pixelColor(it, lit = false)) }
         }
     }
@@ -48,7 +48,22 @@ class DecorationArtTest {
         }
     }
 
+    @Test fun `in the dark the butterfly is a firefly, and nothing else changes`() {
+        for (decoration in Decoration.entries - Decoration.BUTTERFLY) assertEquals(decoration.frames, decoration.frames(dark = true))
+        val firefly = Decoration.BUTTERFLY.frames(dark = true)
+        // A single light, and now and then not even that.
+        assertTrue(firefly.all { frame -> frame.art.rows.sumOf { row -> row.count { it != '.' } } <= 1 })
+        assertTrue(firefly.any { frame -> frame.art.rows.all { row -> row.all { it == '.' } } })
+        assertTrue(Decoration.BUTTERFLY.frames.all { frame -> frame.art.rows.any { 'k' in it } })
+    }
+
+    @Test fun `the rug is as wide as the mascot, and lies still`() {
+        assertEquals(19 to 2, Decoration.RUG.art.width to Decoration.RUG.art.height)
+        assertEquals(1, Decoration.RUG.frames.size)
+    }
+
     @Test fun `the icons fit their row in the list`() {
+        assertEquals(Decoration.entries.map { it.price }.sorted(), Decoration.entries.map { it.price })
         for (decoration in Decoration.entries) assertTrue("$decoration", decoration.icon.height <= 10 && decoration.icon.width <= 10)
     }
 

@@ -22,13 +22,13 @@ private val TREE_BLINK = PixelArt(*TREE.rows.mapIndexed { y, row ->
 
 /** A painted egg, standing in the grass. */
 private val EGG = PixelArt(
-    "..w..",
-    ".www.",
-    ".ooo.",
-    "wwwww",
-    "wbwbw",
-    "ooooo",
-    "xwwwx",
+    "..r..",
+    ".rrr.",
+    "ryryr",
+    "rrrrR",
+    "yryrY",
+    "rrrRR",
+    "xrRRx",
 )
 
 /** What stands in the scene on those days, one drawing per turn of the lights; nothing at the new year, which is all in the air. */

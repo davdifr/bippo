@@ -288,9 +288,11 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
                     corner.places[Decoration.LAVA_LAMP]?.takeIf { sky.isDark }?.of(Decoration.LAVA_LAMP.art)?.let { lamp ->
                         LAVA_GLOW.forEach { (x, y, strength) -> grid.plot(lava.wax.copy(alpha = strength), lamp.x + x, lamp.y + y) }
                     }
+                    // Under the mascot's feet, on the grass: a little wider than where it stands.
+                    if (Decoration.RUG in decorations) grid.draw(Decoration.RUG.art, IntOffset(mascot.x - 1, groundRow))
                     corner.table?.let { grid.draw(it.art, it.spot.of(it.art)) }
                     corner.places.forEach { (thing, spot) ->
-                        val art = thing.frames[frames[thing] ?: 0].art
+                        val art = thing.frames(sky.isDark).let { it.getOrElse(frames[thing] ?: 0) { _ -> it.first() } }.art
                         grid.draw(art, spot.of(art), lit = sky.isDark, lava = lava)
                     }
                     if (guest != null) corner.guest?.let { grid.draw(guest, it.of(guest)) }
@@ -423,10 +425,10 @@ private fun decorationFrames(decorations: Set<Decoration>, dark: Boolean): Map<D
             current.clear()
             if (!viewContext.animationsEnabled) return@repeatOnLifecycle
             // The lamp only flickers when it is lit.
-            decorations.filter { it != Decoration.LAMP || dark }.forEach { decoration ->
+            decorations.filter { (it != Decoration.LAMP || dark) && it.frames(dark).size > 1 }.forEach { decoration ->
                 launch {
                     while (true) {
-                        decoration.frames.forEachIndexed { index, frame ->
+                        decoration.frames(dark).forEachIndexed { index, frame ->
                             current[decoration] = index
                             delay(frame.duration)
                         }
