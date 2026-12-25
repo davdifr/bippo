@@ -166,6 +166,7 @@ private fun ScheduleSection(prefs: AppSettings, onUpdate: ((AppSettings) -> AppS
                 }
             }
         }
+        PatronSection(prefs.patron) { picked -> onUpdate { it.copy(patron = picked) } }
     }
     SectionCard {
         SwitchRow("Preavviso di uscita", prefs.headsUp) { active -> onUpdate { it.copy(headsUp = active) } }

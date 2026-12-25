@@ -115,7 +115,7 @@ class ArrivalTest {
         assertNull(alert(null.after(BadgeAction.ABSENT, "09:31"), "09:31"))
         val christmas = LocalDate.of(2026, 12, 25).atTime(9, 30)
         assertNull(currentAlert(null, christmas, prefs))
-        assertEquals("Natale", dayView(null, christmas).detail)
+        assertEquals("Natale" to "Festivo", dayView(null, christmas).run { title to detail })
         assertFalse(prefs.isWorkingDay(LocalDate.of(2026, 12, 27)))
     }
 

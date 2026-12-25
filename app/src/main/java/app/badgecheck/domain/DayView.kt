@@ -21,6 +21,8 @@ data class DayView(
     val alert: Boolean = false,
     /** Clock-in and clock-out are both there: nothing left to do. */
     val isClosed: Boolean = false,
+    /** A holiday or a day off with nothing recorded: the buttons are there for whoever works anyway, but none should call. */
+    val dayOff: Boolean = false,
 ) {
     /** Everything in one sentence, for screen readers. */
     val description: String get() = "$title ${detail.orEmpty()}"
@@ -39,20 +41,28 @@ val SNOOZE_BUTTONS = listOf(
     DayButton("+1h", BadgeAction.SNOOZE_60),
 )
 
-fun dayView(workday: Workday?, now: LocalDateTime): DayView {
-    if (workday == null) return DayView("Non timbrato", publicHoliday(now.toLocalDate()), START_BUTTONS)
+/** [prefs] tell which days are off: on those, with nothing recorded, the day is called by its name instead of "not clocked in". */
+fun dayView(workday: Workday?, now: LocalDateTime, prefs: AppSettings = AppSettings()): DayView {
+    val date = now.toLocalDate()
+    val dayOff = prefs.dayOff(date)
+    // Under the name of a holiday, what it is; a day off needs no explaining.
+    val festive = "Festivo".takeIf { prefs.holiday(date) != null }
+    val idle = dayOff ?: "Non timbrato"
+    if (workday == null) return DayView(idle, festive, START_BUTTONS, shortTitle = shortHoliday(idle), dayOff = dayOff != null)
     val clockIn = workday.clockIn
     if (clockIn == null) {
         val absent = workday.mode == WorkMode.ABSENT
-        val title = if (absent) "Assente" else "Non timbrato"
+        val title = if (absent) "Assente" else idle
         val type = if (absent) absenceType(workday.note) else null
+        val detail = workday.note ?: festive.takeIf { !absent }
         return DayView(
             title = title,
-            detail = workday.note,
+            detail = detail,
             // No clocking on vacation or leave. Whoever works anyway edits the times, or answers the arrival alert.
             buttons = if (type != null) emptyList() else START_BUTTONS,
-            shortTitle = if (type != null) "$title, $type" else title,
-            shortDetail = if (type != null) null else workday.note,
+            shortTitle = if (type != null) "$title, $type" else shortHoliday(title),
+            shortDetail = if (type != null) null else detail,
+            dayOff = !absent && dayOff != null,
         )
     }
 

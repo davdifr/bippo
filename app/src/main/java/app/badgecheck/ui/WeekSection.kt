@@ -85,7 +85,7 @@ internal fun WeekSection(workdays: List<Workday>, missing: Set<LocalDate>, prefs
                     )
                     DayCell(
                         date, workday, null, today, date in missing, restDay(date, prefs),
-                        dayView(workday, if (date == today) now else date.atTime(12, 0)).description,
+                        dayView(workday, if (date == today) now else date.atTime(12, 0), prefs ?: AppSettings()).description,
                         Modifier.fillMaxWidth(),
                     ) { onDay(date) }
                 }

@@ -141,7 +141,7 @@ class BadgeWidget : GlanceAppWidget() {
             val prefs by settings.flow.collectAsState(initialPrefs)
             val party by timeClock.party.collectAsState()
             val pause by context.badgeApp.water.state.collectAsState()
-            WidgetContent(dayView(workday, now), summary(week), hourBank, mood(workday, now, prefs, party), sky(now), prefs.mascot ?: MascotLook.ORIGINAL, context.animationsEnabled, pause, workday?.hasNugget == true)
+            WidgetContent(dayView(workday, now, prefs), summary(week), hourBank, mood(workday, now, prefs, party), sky(now), prefs.mascot ?: MascotLook.ORIGINAL, context.animationsEnabled, pause, workday?.hasNugget == true)
         }
     }
 }
@@ -169,7 +169,7 @@ internal fun WidgetContent(dayView: DayView, week: Summary, hourBank: HourBank, 
         Panorama(mood, look, sky, animated, pixel, place, pause, art)
     }
     // On a day off clocking in is the exception, and clocking out is only needed at the end of the day: until then, no button should call for attention.
-    val inviting = !mood.leisure && (dayView.alert || dayView.buttons.none { it.action == BadgeAction.CLOCK_OUT })
+    val inviting = !mood.leisure && !dayView.dayOff && (dayView.alert || dayView.buttons.none { it.action == BadgeAction.CLOCK_OUT })
     // While the mascot is away nothing changes here: rebuilt at every step, what it left would start its gesture over each time.
     val step = pause.step.takeIf { it.inOffice || pause.breakRoom == null }
     Fresh(listOf(dayView, week, hourBank, mood, sky, look, animated, space, fontScale, nugget, step ?: "away")) {

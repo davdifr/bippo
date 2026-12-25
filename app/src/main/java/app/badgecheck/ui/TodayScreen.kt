@@ -39,6 +39,7 @@ import app.badgecheck.badgeApp
 import app.badgecheck.domain.WaterReminder
 import app.badgecheck.domain.nextGlass
 import app.badgecheck.domain.Absence
+import app.badgecheck.domain.AppSettings
 import app.badgecheck.domain.BadgeAction
 import app.badgecheck.domain.DayButton
 import app.badgecheck.domain.DayView
@@ -113,6 +114,7 @@ fun TodayScreen(mood: Mood?, time: LocalDateTime, nuggetInFlight: Boolean, onEdi
                     now,
                     time,
                     leisure = mood?.leisure == true,
+                    prefs = prefs ?: AppSettings(),
                     onButton = { action -> app.scope.launch { app.timeClock.record(action) } },
                     onEditDay = { onEditDay(today) },
                     onDelete = { g -> app.scope.launch { app.timeClock.delete(g) } },
@@ -126,7 +128,7 @@ fun TodayScreen(mood: Mood?, time: LocalDateTime, nuggetInFlight: Boolean, onEdi
             prefs?.takeIf { it.water || !drunk.isNullOrEmpty() }?.let { settings ->
                 if (drunk != null) {
                     // While the day loads nobody knows yet whether its button will be the filled one.
-                    val dayCalls = loadedToday?.let { dayView(it.workday, now).calls(mood?.leisure == true) } ?: true
+                    val dayCalls = loadedToday?.let { dayView(it.workday, now, prefs ?: AppSettings()).calls(mood?.leisure == true) } ?: true
                     WaterSection(
                         drunk.size, settings.waterGoal, nextGlass(drunk, reminder, now, settings), now, mayCall = !dayCalls,
                         onDrink = { app.scope.launch { app.water.drink(fromApp = true) } },
@@ -173,7 +175,7 @@ private fun withAccent(text: String, time: String?): AnnotatedString = buildAnno
 
 /** Whether the first button of the day is the filled one. As in the widget: until it is time to leave, or on a day off, none should call for attention. */
 private fun DayView.calls(leisure: Boolean): Boolean =
-    !leisure && (alert || buttons.firstOrNull { it.action.snoozeMinutes == null }?.action.let { it != null && it != BadgeAction.CLOCK_OUT })
+    !leisure && !dayOff && (alert || buttons.firstOrNull { it.action.snoozeMinutes == null }?.action.let { it != null && it != BadgeAction.CLOCK_OUT })
 
 @Composable
 private fun DayStatus(
@@ -181,12 +183,13 @@ private fun DayStatus(
     now: LocalDateTime,
     time: LocalDateTime,
     leisure: Boolean,
+    prefs: AppSettings,
     onButton: (BadgeAction) -> Unit,
     onEditDay: () -> Unit,
     onDelete: (Workday) -> Unit,
 ) {
     var askConfirmation by rememberSaveable { mutableStateOf(false) }
-    val dayView = dayView(workday, now)
+    val dayView = dayView(workday, now, prefs)
 
     val typography = MaterialTheme.typography
     // While the day is open the expected clock-out matters; otherwise, alert included, the title does.

@@ -26,6 +26,7 @@ import app.badgecheck.domain.firstMascot
 import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.MonthDay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -42,6 +43,8 @@ private val LATITUDE = doublePreferencesKey("latitudine")
 private val LONGITUDE = doublePreferencesKey("longitudine")
 private val RADIUS = intPreferencesKey("raggio")
 private val WORKING_DAYS = stringSetPreferencesKey("giorni")
+/** Like "--12-07". */
+private val PATRON = stringPreferencesKey("patrono")
 private val MORNING_QUESTION = booleanPreferencesKey("domanda_mattina")
 private val MORNING_TIME = stringPreferencesKey("ora_mattina")
 private val LUNCH = booleanPreferencesKey("pranzo")
@@ -81,6 +84,7 @@ class SettingsStore(private val context: Context) {
             preferences.put(LONGITUDE, updatedSettings.office?.longitude)
             preferences[RADIUS] = updatedSettings.radius
             preferences[WORKING_DAYS] = updatedSettings.workingDays.map { it.name }.toSet()
+            preferences.put(PATRON, updatedSettings.patron?.toString())
             preferences[MORNING_QUESTION] = updatedSettings.morningQuestion
             preferences[MORNING_TIME] = updatedSettings.morningTime.toString()
             preferences[LUNCH] = updatedSettings.lunch
@@ -162,6 +166,7 @@ private fun settings(preferences: Preferences): AppSettings {
         office = if (latitude != null && longitude != null) Office(latitude, longitude) else null,
         radius = preferences[RADIUS] ?: defaults.radius,
         workingDays = preferences[WORKING_DAYS]?.map(DayOfWeek::valueOf)?.toSet() ?: defaults.workingDays,
+        patron = preferences[PATRON]?.let { runCatching { MonthDay.parse(it) }.getOrNull() },
         morningQuestion = preferences[MORNING_QUESTION] ?: defaults.morningQuestion,
         morningTime = preferences[MORNING_TIME]?.let(LocalTime::parse) ?: defaults.morningTime,
         lunch = preferences[LUNCH] ?: defaults.lunch,

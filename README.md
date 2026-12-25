@@ -22,7 +22,7 @@ Non sostituisce il badge e non parla con il sistema dell'azienda: è un promemor
 - **Se ne accorge se te ne vai.** Lasci la sede senza timbrare? Te lo chiede, e propone l'ora giusta.
 - **Ti avvisa all'arrivo.** Riconosce quando sei in sede e chiede se hai timbrato. Se rispondi tardi, scegli tra l'ora di arrivo e adesso.
 - **Conosce lo smart working.** Se al mattino non risulta nessuna entrata, chiede se oggi lavori da casa.
-- **Rispetta ferie e permessi.** Legge ferie e PAR dal calendario del telefono e conosce i festivi italiani: in quei giorni non disturba.
+- **Rispetta ferie e permessi.** Legge ferie e PAR dal calendario del telefono e conosce i festivi italiani: in quei giorni non disturba, e al posto di «Non timbrato» chiama il giorno per nome («Natale», «Giorno libero»). Il santo patrono, che cambia da città a città, si sceglie nelle impostazioni.
 - **Conta le ore.** Totali di settimana e mese, saldo e contatore delle ore in più o da recuperare. Ogni giorno si può correggere.
 
 <div align="center">

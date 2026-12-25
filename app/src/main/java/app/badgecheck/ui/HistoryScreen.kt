@@ -135,7 +135,7 @@ fun HistoryScreen(onDay: (LocalDate) -> Unit) {
                         if (YearMonth.from(date) == month) {
                             DayCell(
                                 date, byDate[date], absences[date], today, date in missing, restDay(date, prefs),
-                                description = dayView(byDate[date], if (date == today) now else date.atTime(12, 0)).description +
+                                description = dayView(byDate[date], if (date == today) now else date.atTime(12, 0), prefs ?: AppSettings()).description +
                                     absences[date]?.let { ", in calendario ${text(it)}" }.orEmpty(),
                                 Modifier.weight(1f),
                             ) { onDay(date) }

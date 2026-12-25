@@ -5,6 +5,7 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.MonthDay
 
 /** How often the clock-out alert comes back when ignored. */
 const val REPEAT_MINUTES = 15L
@@ -26,6 +27,8 @@ data class AppSettings(
     val office: Office? = null,
     val radius: Int = 150,
     val workingDays: Set<DayOfWeek> = DayOfWeek.entries.toSet() - DayOfWeek.SATURDAY - DayOfWeek.SUNDAY,
+    /** The day of the patron saint, a holiday only where one works: null until it is chosen. */
+    val patron: MonthDay? = null,
     val morningQuestion: Boolean = true,
     val morningTime: LocalTime = LocalTime.of(9, 30),
     /** Whether the mascot has lunch while the day is open, between the two times. Hours and alerts do not depend on it. */
@@ -60,7 +63,13 @@ data class AppSettings(
 
     fun isLunchtime(time: LocalTime): Boolean = lunch && time >= lunchStart && time < lunchEnd
 
-    fun isWorkingDay(date: LocalDate): Boolean = date.dayOfWeek in workingDays && publicHoliday(date) == null
+    /** The holiday on [date], national or the patron saint's; null on an ordinary day. */
+    fun holiday(date: LocalDate): String? = publicHoliday(date) ?: PATRON_DAY.takeIf { patron == MonthDay.from(date) }
+
+    fun isWorkingDay(date: LocalDate): Boolean = date.dayOfWeek in workingDays && holiday(date) == null
+
+    /** What to call [date] when nobody is expected to work: the holiday by its name, any other day off as such. Null on a working day. */
+    fun dayOff(date: LocalDate): String? = holiday(date) ?: DAY_OFF.takeIf { date.dayOfWeek !in workingDays }
 }
 
 enum class AlertType { MORNING, ARRIVAL, HEADS_UP, AWAY, CLOCK_OUT }

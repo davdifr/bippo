@@ -31,6 +31,22 @@ private val FIXED_HOLIDAYS = mapOf(
     (12 to 26) to "Santo Stefano",
 )
 
+/** The holiday of one's own town: the only one on the calendar that the app cannot know by itself. */
+const val PATRON_DAY = "Santo patrono"
+
+/** A day when nobody is expected to work, without being a holiday. */
+const val DAY_OFF = "Giorno libero"
+
+/** The same holiday in the few letters the widget has room for. */
+fun shortHoliday(name: String): String = when (name) {
+    "Lunedì dell’Angelo" -> "Pasquetta"
+    "Festa della Liberazione" -> "25 aprile"
+    "Festa del Lavoro" -> "1º maggio"
+    "Festa della Repubblica" -> "2 giugno"
+    PATRON_DAY -> "Patrono"
+    else -> name
+}
+
 /** Meeus's Gregorian algorithm. */
 private fun easter(year: Int): LocalDate {
     val a = year % 19
