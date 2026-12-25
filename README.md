@@ -107,18 +107,16 @@ Mentre lavori la mascotte scava, e a giornata conclusa trova una pepita: all'usc
 tengono compagnia nell'app. La collezione si apre dal pulsante accanto alla data.
 
 Gli oggetti non stanno in fila: arredano un angolo. La lampada da terra va accanto alla mascotte, boccia e lava lamp su un tavolino che compare
-solo quando serve ed è largo quanto basta, la piantina chiude a sinistra con la farfalla che le vola sopra. Il tappeto sta sotto la mascotte.
+solo quando serve ed è largo quanto basta, la piantina chiude a sinistra.
 
 <div align="center">
-<img src="images/pepite.png" width="520" alt="La pepita trovata all’uscita, con «+1» accanto, e la collezione con piantina, lampada, tappeto, farfalla, boccia col pesce e lava lamp">
+<img src="images/pepite.png" width="520" alt="La pepita trovata all’uscita, con «+1» accanto, e la collezione con piantina, lampada, boccia col pesce e lava lamp">
 </div>
 
 | Oggetto | Pepite | |
 |---|---|---|
 | Piantina | 10 | Ogni tanto le foglie si muovono |
 | Lampada | 25 | Di notte si accende |
-| Tappeto | 30 | Sta sotto la mascotte |
-| Farfalla | 40 | Vola sopra la piantina; al buio è una lucciola |
 | Boccia col pesce | 50 | Il pesce nuota e fa le bollicine |
 | Lava lamp | 75 | La cera sale e scende; a ogni tocco cambia colore, e al buio fa luce intorno |
 
@@ -131,8 +129,7 @@ solo quando serve ed è largo quanto basta, la piantina chiude a sinistra con la
 - **Se dimentichi l'uscita**, la pepita arriva quando controlli l'orario stimato.
 - **Il passato conta.** Chi usa già Bippo parte con le pepite del suo storico, dalla prima giornata timbrata con l'app.
 
-Nei giorni di festa la scena dell'app si veste da sola, senza pepite: dalla vigilia di Natale a Santo Stefano nevica e spunta un alberello con le luci,
-a Capodanno piovono coriandoli, a Pasqua e Pasquetta c'è un uovo dipinto nell'erba.
+Nei giorni di festa il cielo dell'app fa la sua parte: dalla vigilia di Natale a Santo Stefano nevica, a Capodanno piovono coriandoli.
 
 È un gioco senza ansia: niente serie da non interrompere, niente da comprare con soldi veri, e fermarsi di più non rende di più.
 

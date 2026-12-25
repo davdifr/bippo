@@ -205,9 +205,7 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
     val frames = decorationFrames(decorations, sky.isDark)
     val festivity = if (withMascot) festivity(time.toLocalDate()) else null
     val fallStep = confettiFall(mood == Mood.PARTY && (nugget.intValue < 0 || nuggetCounted(nugget.intValue)), festivity == Festivity.NEW_YEAR)
-    // What moves on a feast day, the lights of the tree and the snow, goes by the same clock.
-    val festiveStep = festiveStep(festivity == Festivity.CHRISTMAS)
-    val guest = festivity?.things?.let { it.getOrNull(if (festiveStep < 0) 0 else festiveStep / LIGHTS_TURN % it.size) }
+    val snowStep = snowStep(festivity == Festivity.CHRISTMAS)
     val clouds = when (sky) {
         Sky.SUNSET -> listOf(R.drawable.sky_piece_cloud_sunset, R.drawable.sky_piece_big_cloud_sunset)
         Sky.DUSK -> listOf(R.drawable.sky_piece_cloud_dusk, R.drawable.sky_piece_big_cloud_dusk)
@@ -217,17 +215,9 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
         val columns = ceil(constraints.maxWidth / pixel.toFloat()).toInt()
         val usedColumns = with(density) { minOf(columns, column.roundToPx() / pixel) }
         val left = (columns - usedColumns) / 2
-        val roomy = remember(decorations, festivity) { corner(decorations, guest = guest) }
+        val roomy = remember(decorations) { corner(decorations) }
         val snug = 2 * SIDE_MARGIN + SKY_BODY + 1 + roomy.width + MASCOT_WIDTH > usedColumns
-        val corner = if (snug) {
-            remember(decorations, festivity, usedColumns) {
-                val close = corner(decorations, snug = true, guest = guest)
-                // Not even close together: for the day the guest takes the place of the plant.
-                if (SNUG_SKY_MARGIN + SKY_BODY + close.width + MASCOT_WIDTH + SNUG_MASCOT_MARGIN > usedColumns) corner(decorations, snug = true, guest = guest, instead = true) else close
-            }
-        } else {
-            roomy
-        }
+        val corner = if (snug) remember(decorations) { corner(decorations, snug = true) } else roomy
         val skyMargin = if (snug) SNUG_SKY_MARGIN else SIDE_MARGIN
         val mascot = IntOffset(left + usedColumns - MASCOT_WIDTH - if (snug) SNUG_MASCOT_MARGIN else SIDE_MARGIN, TALL_SKY + 1 - MASCOT_HEIGHT)
         fun Spot.of(art: PixelArt) = IntOffset(mascot.x + x, mascot.y + MASCOT_HEIGHT - lift - art.height)
@@ -262,7 +252,6 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
                         corner.places.forEach { (thing, spot) -> add(IntRect(spot.of(thing.art), IntSize(thing.art.width, thing.art.height))) }
                         // No star between the legs of the table either.
                         corner.table?.let { add(IntRect(it.spot.of(it.art), IntSize(it.art.width, it.art.height))) }
-                        if (guest != null) corner.guest?.let { add(IntRect(it.of(guest), IntSize(guest.width, guest.height))) }
                     }
                 }
                 if (night) {
@@ -288,15 +277,12 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
                     corner.places[Decoration.LAVA_LAMP]?.takeIf { sky.isDark }?.of(Decoration.LAVA_LAMP.art)?.let { lamp ->
                         LAVA_GLOW.forEach { (x, y, strength) -> grid.plot(lava.wax.copy(alpha = strength), lamp.x + x, lamp.y + y) }
                     }
-                    // Under the mascot's feet, on the grass: a little wider than where it stands.
-                    if (Decoration.RUG in decorations) grid.draw(Decoration.RUG.art, IntOffset(mascot.x - 1, groundRow))
                     corner.table?.let { grid.draw(it.art, it.spot.of(it.art)) }
                     corner.places.forEach { (thing, spot) ->
-                        val art = thing.frames(sky.isDark).let { it.getOrElse(frames[thing] ?: 0) { _ -> it.first() } }.art
+                        val art = thing.frames[frames[thing] ?: 0].art
                         grid.draw(art, spot.of(art), lit = sky.isDark, lava = lava)
                     }
-                    if (guest != null) corner.guest?.let { grid.draw(guest, it.of(guest)) }
-                    if (festiveStep >= 0) grid.snow(festiveStep, columns, groundRow)
+                    if (snowStep >= 0) grid.snow(snowStep, columns, groundRow)
                 }
                 if (withMascot && fallStep >= 0) grid.confetti(fallStep, columns, groundRow)
             } },
@@ -425,10 +411,10 @@ private fun decorationFrames(decorations: Set<Decoration>, dark: Boolean): Map<D
             current.clear()
             if (!viewContext.animationsEnabled) return@repeatOnLifecycle
             // The lamp only flickers when it is lit.
-            decorations.filter { (it != Decoration.LAMP || dark) && it.frames(dark).size > 1 }.forEach { decoration ->
+            decorations.filter { it != Decoration.LAMP || dark }.forEach { decoration ->
                 launch {
                     while (true) {
-                        decoration.frames(dark).forEachIndexed { index, frame ->
+                        decoration.frames.forEachIndexed { index, frame ->
                             current[decoration] = index
                             delay(frame.duration)
                         }
@@ -475,13 +461,12 @@ private fun confettiFall(party: Boolean, festive: Boolean): Int {
 /** How long the sky stays clear between two showers of the new year. */
 private const val FESTIVE_PAUSE_MILLIS = 24_000L
 
-/** One step of the snow, and how many of them the lights of the tree stay as they are. */
+/** One step of the snow. */
 private const val SNOW_MILLIS = 320L
-private const val LIGHTS_TURN = 3
 
 /** Counts up while it is [snowing] and the app is in view; -1 otherwise, and with animations turned off. */
 @Composable
-private fun festiveStep(snowing: Boolean): Int {
+private fun snowStep(snowing: Boolean): Int {
     var step by remember { mutableIntStateOf(-1) }
     val viewContext = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle

@@ -12,8 +12,8 @@ val RELEASES = listOf(
             "I festivi hanno il loro nome: il santo patrono si sceglie nelle impostazioni.",
             "Un giorno si può segnare come libero, anche in anticipo.",
             "Dallo storico il mese si esporta in un file.",
-            "In collezione ci sono lava lamp, tappeto e farfalla.",
-            "A Natale, Capodanno e Pasqua la scena fa festa.",
+            "In collezione c’è la lava lamp, e gli oggetti arredano un angolo.",
+            "A Natale nevica, a Capodanno piovono coriandoli.",
         ),
     ),
 )

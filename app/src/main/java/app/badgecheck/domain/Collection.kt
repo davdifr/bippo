@@ -1,11 +1,9 @@
 package app.badgecheck.domain
 
-/** What nuggets can buy: things that stand next to the mascot. The names are saved, so they must not change; the order is that of the list, from the cheapest. */
+/** What nuggets can buy: things that stand next to the mascot. The names are saved, so they must not change. */
 enum class Decoration(val label: String, val price: Int, val hint: String? = null) {
     PLANT("Piantina", 10),
     LAMP("Lampada", 25),
-    RUG("Tappeto", 30),
-    BUTTERFLY("Farfalla", 40, "Al buio è una lucciola"),
     FISHBOWL("Boccia col pesce", 50),
     LAVA_LAMP("Lava lamp", 75, "Cambia colore al tocco"),
 }

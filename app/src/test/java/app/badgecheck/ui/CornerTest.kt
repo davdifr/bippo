@@ -1,7 +1,6 @@
 package app.badgecheck.ui
 
 import app.badgecheck.domain.Decoration
-import app.badgecheck.domain.Festivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -19,33 +18,7 @@ class CornerTest {
     private fun Spot.rows(art: PixelArt) = lift until lift + art.height
 
     @Test fun `everything on show has a place, and only that`() {
-        // All but the rug, which lies under the mascot and takes no room in the corner.
-        for (things in sets) for (snug in listOf(false, true)) assertEquals(things - Decoration.RUG, corner(things, snug).places.keys)
-    }
-
-    @Test fun `the butterfly flies over the plant, or over the grass where the plant would be`() {
-        val butterfly = Decoration.BUTTERFLY.art
-        val plant = Decoration.PLANT.art
-        assertEquals(plant.width, butterfly.width)
-        for (things in sets.filter { Decoration.BUTTERFLY in it }) for (snug in listOf(false, true)) {
-            val corner = corner(things, snug)
-            val spot = corner.places.getValue(Decoration.BUTTERFLY)
-            // With it or without, the corner is as wide as with the plant.
-            assertEquals("$things", corner(things + Decoration.PLANT, snug).width, corner.width)
-            assertEquals(-corner.width, spot.x)
-            if (Decoration.PLANT in things) {
-                assertEquals(corner.places.getValue(Decoration.PLANT).x, spot.x)
-                assertEquals(plant.height + 1, spot.lift)
-            } else {
-                assertTrue(spot.lift > 0)
-            }
-            // Never so high that it ends up behind the clock of the status bar: the sky is 17 rows.
-            assertTrue(spot.lift + butterfly.height <= 14)
-        }
-        // On a feast day with no room, it flies over what took the plant's place.
-        val tree = Festivity.CHRISTMAS.things.first()
-        val festive = corner(all, snug = true, guest = tree, instead = true)
-        assertEquals(festive.guest!!.x to tree.height + 1, festive.places.getValue(Decoration.BUTTERFLY).run { x to lift })
+        for (things in sets) for (snug in listOf(false, true)) assertEquals(things, corner(things, snug).places.keys)
     }
 
     @Test fun `nothing stands on something else, nor on the mascot`() {
@@ -112,33 +85,5 @@ class CornerTest {
     @Test fun `everything fits a 360 dp screen, beside the moon`() {
         // 60 columns: two of margin, the moon, the corner, the mascot, one of margin.
         assertTrue(2 + 11 + corner(all, snug = true).width + 19 + 1 <= 60)
-    }
-
-    @Test fun `what a feast day brings stands past everything else, a pixel away`() {
-        val tree = Festivity.CHRISTMAS.things.first()
-        for (things in sets) for (snug in listOf(false, true)) {
-            val plain = corner(things, snug)
-            val festive = corner(things, snug, guest = tree)
-            assertEquals(plain.places, festive.places)
-            val spot = festive.guest!!
-            assertEquals(0, spot.lift)
-            // A pixel from what comes before it, the mascot included; right beside the table where room is short.
-            val gap = if (snug && Decoration.PLANT !in things && Decoration.BUTTERFLY !in things && plain.table != null) 0 else 1
-            assertEquals("$things $snug", plain.width + gap + tree.width, festive.width)
-            assertEquals(-festive.width, spot.x)
-        }
-        assertNull(corner(all).guest)
-    }
-
-    @Test fun `where not even that fits it takes the place of the plant`() {
-        val tree = Festivity.CHRISTMAS.things.first()
-        val instead = corner(all, snug = true, guest = tree, instead = true)
-        assertFalse(Decoration.PLANT in instead.places)
-        assertEquals(corner(all, snug = true).places[Decoration.PLANT], instead.guest)
-        // As wide as the plant, so the corner is no wider than without it: it fits wherever that did.
-        assertEquals(corner(all, snug = true).width, instead.width)
-        Festivity.entries.flatMap { it.things }.forEach { assertTrue(it.width <= Decoration.PLANT.art.width) }
-        // Without a guest there is nothing to make room for.
-        assertEquals(corner(all, snug = true).places, corner(all, snug = true, instead = true).places)
     }
 }

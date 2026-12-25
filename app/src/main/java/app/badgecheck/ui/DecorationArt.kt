@@ -218,88 +218,19 @@ fun table(width: Int) = PixelArt(
     "xT" + ".".repeat(width - 4) + "Tx",
 )
 
-/** Lying under the mascot, seen from the side: a strip of weave with a fringe at either end, darker where it turns away from the light. */
-private val RUG = PixelArt(
-    "wrryrryrryrryrryrrw",
-    "wRRRRRRRRRRRRRRRRRw",
-)
-private val RUG_FRAMES = listOf(Frame(RUG, Long.MAX_VALUE))
-private val RUG_ICON = PixelArt(
-    "wrryrryrrw",
-    "wRRRRRRRRw",
-)
-
-/** The air above the plant, as wide as it: what flies has this much room to move in. */
-private const val AIR_WIDTH = 5
-private const val AIR_HEIGHT = 5
-
-/** Something small, its top left corner at [x] and [y] of the empty air. */
-private fun inAir(x: Int, y: Int, vararg sprite: String): PixelArt {
-    val rows = Array(AIR_HEIGHT) { CharArray(AIR_WIDTH) { '.' } }
-    sprite.forEachIndexed { line, pixels -> pixels.forEachIndexed { n, char -> if (char != '.') rows[y + line][x + n] = char } }
-    return PixelArt(*rows.map(::String).toTypedArray())
-}
-
-private val WINGS_OPEN = arrayOf("o.o", "oko")
-private val WINGS_SHUT = arrayOf(".o.", ".k.")
-
-/** It rests at the bottom, wings open, then goes round once beating them and comes back to where it was. */
-private val BUTTERFLY_FRAMES = listOf(
-    Frame(inAir(1, 3, *WINGS_OPEN), 2_600),
-    Frame(inAir(1, 3, *WINGS_SHUT), 180),
-    Frame(inAir(1, 2, *WINGS_OPEN), 220),
-    Frame(inAir(2, 1, *WINGS_SHUT), 180),
-    Frame(inAir(2, 0, *WINGS_OPEN), 240),
-    Frame(inAir(1, 0, *WINGS_SHUT), 180),
-    Frame(inAir(0, 1, *WINGS_OPEN), 240),
-    Frame(inAir(0, 2, *WINGS_SHUT), 180),
-    Frame(inAir(0, 2, *WINGS_OPEN), 320),
-    Frame(inAir(1, 3, *WINGS_SHUT), 200),
-)
-
-/** In the dark, a light that goes on and off as it wanders: for a moment it is not there at all. */
-private val FIREFLY_FRAMES = listOf(
-    Frame(inAir(2, 3, "y"), 1_400),
-    Frame(inAir(2, 3, "Y"), 300),
-    Frame(inAir(3, 2, "."), 500),
-    Frame(inAir(3, 1, "y"), 1_100),
-    Frame(inAir(2, 0, "Y"), 300),
-    Frame(inAir(1, 1, "."), 600),
-    Frame(inAir(1, 2, "y"), 1_300),
-    Frame(inAir(1, 3, "Y"), 300),
-    Frame(inAir(2, 4, "."), 700),
-)
-private val BUTTERFLY_ICON = PixelArt(
-    "oo.oo",
-    "ookoo",
-    ".oko.",
-    "..k..",
-)
-
 /** All the same size, starting from the one shown when animations are off. */
 val Decoration.frames: List<Frame>
     get() = when (this) {
         Decoration.PLANT -> PLANT_FRAMES
         Decoration.LAMP -> LAMP_FRAMES
-        Decoration.RUG -> RUG_FRAMES
-        Decoration.BUTTERFLY -> BUTTERFLY_FRAMES
         Decoration.FISHBOWL -> FISHBOWL_FRAMES
         Decoration.LAVA_LAMP -> LAVA_FRAMES
     }
 
-/** The same in the [dark], for what is something else then. */
-fun Decoration.frames(dark: Boolean): List<Frame> = if (dark && this == Decoration.BUTTERFLY) FIREFLY_FRAMES else frames
-
 val Decoration.art: PixelArt get() = frames.first().art
 
 /** What stands for it in the list of the collection. */
-val Decoration.icon: PixelArt
-    get() = when (this) {
-        Decoration.LAMP -> LAMP_ICON
-        Decoration.RUG -> RUG_ICON
-        Decoration.BUTTERFLY -> BUTTERFLY_ICON
-        else -> art
-    }
+val Decoration.icon: PixelArt get() = if (this == Decoration.LAMP) LAMP_ICON else art
 
 /** The drawing on its own, outside the scene. With a [tint] it is all of that colour: only its outline is left. */
 @Composable

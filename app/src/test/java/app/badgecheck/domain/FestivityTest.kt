@@ -23,12 +23,8 @@ class FestivityTest {
     }
 
     @Test
-    fun `Easter moves, and lasts until its Monday`() {
-        assertEquals(Festivity.EASTER, on(2027, 3, 28))
-        assertEquals(Festivity.EASTER, on(2027, 3, 29))
-        assertNull(on(2027, 3, 30))
-        assertEquals(Festivity.EASTER, on(2026, 4, 5))
-        // Not every holiday is a feast for the scene.
+    fun `not every holiday is one for the sky`() {
+        assertNull(on(2027, 3, 28))
         assertNull(on(2026, 8, 15))
     }
 }
