@@ -86,6 +86,7 @@ fun SettingsScreen(onGuide: () -> Unit) {
                 Text("Impostazioni", Modifier.fillMaxWidth().asHeading(), style = MaterialTheme.typography.headlineMedium)
                 loadedSettings?.let { Sections(it, sideBySide, ::updateSettings) }
                 SecondaryButton("Controlla i permessi", Modifier.fillMaxWidth(), onClick = onGuide)
+                LatestNews()
                 PrivacyLink()
             }
         }

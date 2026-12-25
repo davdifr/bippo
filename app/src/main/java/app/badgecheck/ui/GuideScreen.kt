@@ -58,8 +58,11 @@ private const val SEEN = "vista"
 /** Left out of the backup on purpose: after a restore the permissions are missing and the guide has to come back. */
 fun Context.guideSeen(): Boolean = getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getBoolean(SEEN, false)
 
-fun Context.markGuideSeen() =
+fun Context.markGuideSeen() {
+    // Whoever starts now already has everything: what is new is for those who had the app before.
+    if (!guideSeen()) markNewsSeen()
     getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit { putBoolean(SEEN, true) }
+}
 
 /** What keeps alerts from coming through. The arrival only matters if the office is set. */
 private fun Context.missingRequirements(prefs: AppSettings): List<String> = buildList {

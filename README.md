@@ -22,8 +22,9 @@ Non sostituisce il badge e non parla con il sistema dell'azienda: è un promemor
 - **Se ne accorge se te ne vai.** Lasci la sede senza timbrare? Te lo chiede, e propone l'ora giusta.
 - **Ti avvisa all'arrivo.** Riconosce quando sei in sede e chiede se hai timbrato. Se rispondi tardi, scegli tra l'ora di arrivo e adesso.
 - **Conosce lo smart working.** Se al mattino non risulta nessuna entrata, chiede se oggi lavori da casa.
-- **Rispetta ferie e permessi.** Legge ferie e PAR dal calendario del telefono e conosce i festivi italiani: in quei giorni non disturba, e al posto di «Non timbrato» chiama il giorno per nome («Natale», «Giorno libero»). Il santo patrono, che cambia da città a città, si sceglie nelle impostazioni.
+- **Rispetta ferie e permessi.** Legge ferie e PAR dal calendario del telefono e conosce i festivi italiani: in quei giorni non disturba, e al posto di «Non timbrato» chiama il giorno per nome («Natale», «Giorno libero»). Il santo patrono, che cambia da città a città, si sceglie nelle impostazioni. Un ponte o una chiusura si segnano dallo storico come «Giorno libero», anche in anticipo.
 - **Conta le ore.** Totali di settimana e mese, saldo e contatore delle ore in più o da recuperare. Ogni giorno si può correggere.
+- **Le ore si portano fuori.** Dallo storico «Esporta il mese» crea un file CSV, una riga per giorno, da mandare all'app che scegli.
 
 <div align="center">
 <img src="images/app.png" width="760" alt="La giornata in corso, la sera a lavoro finito e lo storico del mese">
@@ -61,7 +62,8 @@ facendo. Se la ignori se ne va da sola dopo 20 minuti.
 
 Il promemoria è spento finché non lo attivi dalle impostazioni, dove scegli bicchieri, orari e da che lato sta l'area caffè.
 All'ora giusta arriva una notifica, anche a schermo spento, con il suono degli altri promemoria. Senza il secondo widget restano
-la notifica e il conteggio in Oggi.
+la notifica e il conteggio in Oggi. Nei festivi, nei giorni liberi e in ferie il promemoria tace, a meno che tu timbri lo stesso: i bicchieri che segni
+contano comunque.
 
 ## La mascotte
 
@@ -105,16 +107,18 @@ Mentre lavori la mascotte scava, e a giornata conclusa trova una pepita: all'usc
 tengono compagnia nell'app. La collezione si apre dal pulsante accanto alla data.
 
 Gli oggetti non stanno in fila: arredano un angolo. La lampada da terra va accanto alla mascotte, boccia e lava lamp su un tavolino che compare
-solo quando serve ed è largo quanto basta, la piantina chiude a sinistra.
+solo quando serve ed è largo quanto basta, la piantina chiude a sinistra con la farfalla che le vola sopra. Il tappeto sta sotto la mascotte.
 
 <div align="center">
-<img src="images/pepite.png" width="520" alt="La pepita trovata all’uscita, con «+1» accanto, e la collezione con piantina, lampada, boccia col pesce e lava lamp">
+<img src="images/pepite.png" width="520" alt="La pepita trovata all’uscita, con «+1» accanto, e la collezione con piantina, lampada, tappeto, farfalla, boccia col pesce e lava lamp">
 </div>
 
 | Oggetto | Pepite | |
 |---|---|---|
 | Piantina | 10 | Ogni tanto le foglie si muovono |
 | Lampada | 25 | Di notte si accende |
+| Tappeto | 30 | Sta sotto la mascotte |
+| Farfalla | 40 | Vola sopra la piantina; al buio è una lucciola |
 | Boccia col pesce | 50 | Il pesce nuota e fa le bollicine |
 | Lava lamp | 75 | La cera sale e scende; a ogni tocco cambia colore, e al buio fa luce intorno |
 
@@ -127,12 +131,15 @@ solo quando serve ed è largo quanto basta, la piantina chiude a sinistra.
 - **Se dimentichi l'uscita**, la pepita arriva quando controlli l'orario stimato.
 - **Il passato conta.** Chi usa già Bippo parte con le pepite del suo storico, dalla prima giornata timbrata con l'app.
 
+Nei giorni di festa la scena dell'app si veste da sola, senza pepite: dalla vigilia di Natale a Santo Stefano nevica e spunta un alberello con le luci,
+a Capodanno piovono coriandoli, a Pasqua e Pasquetta c'è un uovo dipinto nell'erba.
+
 È un gioco senza ansia: niente serie da non interrompere, niente da comprare con soldi veri, e fermarsi di più non rende di più.
 
 ## I tuoi dati
 
 Orari e posizione della sede restano sul telefono, e nel suo backup Google se è attivo. Non c'è un account, non c'è un server e non c'è
-pubblicità. L'arrivo in sede usa i servizi di posizione di Google. Ogni permesso è facoltativo: senza, manca solo la funzione che lo richiede.
+pubblicità. Il mese esportato dallo storico va solo all'app che scegli tu. L'arrivo in sede usa i servizi di posizione di Google. Ogni permesso è facoltativo: senza, manca solo la funzione che lo richiede.
 I dettagli sono nell'[informativa sulla privacy](PRIVACY.md).
 
 ## Scaricarla

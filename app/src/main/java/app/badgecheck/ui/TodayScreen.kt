@@ -109,6 +109,7 @@ fun TodayScreen(mood: Mood?, time: LocalDateTime, nuggetInFlight: Boolean, onEdi
                 NuggetButton(today, nuggetInFlight, onCollection)
             }
             PermissionsNotice(onGuide)
+            NewsNotice()
             loadedToday?.let { loaded ->
                 DayStatus(
                     loaded.workday,

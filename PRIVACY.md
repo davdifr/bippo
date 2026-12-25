@@ -1,6 +1,6 @@
 # Informativa sulla privacy di Bippo
 
-*Ultimo aggiornamento: 24 dicembre 2026. [English version](#bippo-privacy-policy)*
+*Ultimo aggiornamento: 25 dicembre 2026. [English version](#bippo-privacy-policy)*
 
 Questa informativa riguarda **Bippo**, l'app Android (`app.badgecheck`) pubblicata da [davdifr](https://github.com/davdifr).
 
@@ -20,11 +20,14 @@ Ogni permesso è facoltativo e si può togliere in qualsiasi momento dalle impos
 
 ## Con chi sono condivisi
 
-Bippo non vende, non condivide e non invia i tuoi dati a nessuno. Due servizi del telefono, forniti da Google, funzionano secondo le
+Bippo non vende e non invia i tuoi dati a nessuno, e non li condivide se non sei tu a chiederlo. Due servizi del telefono, forniti da Google, funzionano secondo le
 [norme sulla privacy di Google](https://policies.google.com/privacy):
 
 - **Servizi di posizione:** l'app affida a Google Play Services il punto e il raggio della sede, e ne riceve l'avviso di arrivo o di uscita.
 - **Backup di Android:** se lo hai attivato, copia storico, bicchieri e impostazioni, compreso il punto della sede, nel tuo account Google.
+
+Se dallo storico scegli «Esporta il mese», Bippo scrive le giornate di quel mese in un file e lo passa all'app che indichi tu dal foglio di
+condivisione di Android: da lì in poi vale l'informativa di quell'app. Senza quel gesto non esce nulla.
 
 ## Conservazione, cancellazione e sicurezza
 
@@ -41,7 +44,7 @@ Play Store trovi anche un contatto email nella pagina dell'app. Se l'informativa
 
 # Bippo privacy policy
 
-*Last updated: 24 December 2026*
+*Last updated: 25 December 2026*
 
 This policy covers **Bippo**, the Android app (`app.badgecheck`) published by [davdifr](https://github.com/davdifr).
 
@@ -61,11 +64,14 @@ Every permission is optional and can be revoked at any time in Android's setting
 
 ## Who it is shared with
 
-Bippo does not sell, share or send your data to anyone. Two services on the phone, provided by Google, work under
+Bippo does not sell or send your data to anyone, and does not share it unless you ask it to. Two services on the phone, provided by Google, work under
 [Google's privacy policy](https://policies.google.com/privacy):
 
 - **Location services:** the app gives Google Play Services the position and radius of the office, and is told when you arrive or leave.
 - **Android backup:** if you turned it on, it copies history, glasses and settings, including the office position, to your Google account.
+
+If you choose "Esporta il mese" in the history, Bippo writes that month's days to a file and hands it to the app you pick from Android's
+share sheet: from there on that app's policy applies. Nothing leaves the phone unless you do so.
 
 ## Retention, deletion and security
 
