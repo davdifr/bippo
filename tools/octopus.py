@@ -71,11 +71,12 @@ def put(drawing, x0=0, y0=0):
 
 
 def standing(legs=LEGS, center=7, eyes='open', bob=0):
-    """Eyes: open, shut, or high, which is shut one row further up to make room for whatever is at its mouth."""
+    """Eyes: open, shut, high, which is shut one row further up to make room for whatever is at its mouth, or smiling: one
+    arch each, as on the other shape, one column further out and one row further up, where the head is wide enough for them."""
     pixels = put(legs, center - 8, TOP + 7) | put(HEAD, center - 8, TOP + bob)
     y = TOP + bob + (6 if eyes == 'shut' else 5)
-    return pixels | {(center + side * x, y + down): 'K' for side in (-1, 1)
-                     for x, down in (((2, 0), (2, 1)) if eyes == 'open' else ((2, 0), (3, 0)))}
+    shape = dict(open=((2, 0), (2, 1)), smiling=((3, -1), (2, 0), (4, 0))).get(eyes, ((2, 0), (3, 0)))
+    return pixels | {(center + side * x, y + down): 'K' for side in (-1, 1) for x, down in shape}
 
 
 def behind(legs=LEGS, eyes='open'):
@@ -149,7 +150,7 @@ def headphones(n):
 
 
 def party(n):
-    pixels = standing(LEGS_PARTY, 8, 'high') | put('cc\ncc\nCCC', 0, 6) | put('.cc\n.cc\nCCC', 14, 6)
+    pixels = standing(LEGS_PARTY, 8, 'smiling') | put('cc\ncc\nCCC', 0, 6) | put('.cc\n.cc\nCCC', 14, 6)
     return {(x, y - n): c for (x, y), c in pixels.items()}
 
 
@@ -221,6 +222,9 @@ def markings(state, frames):
             top = TOP - (state in BEHIND) + (n in (1, 2) if state == 'headphones' else -n if state == 'party' else -(n % 2) if state == 'walk' else 0)
             patches = put('.......XX\n.......XXX\nXX......XX\nXX\n\n\n\n..XX\n.XXX.....XX\n.........XX', center - 5, top + 1)
             mask = put('XXXXXXX\nXXXXXXX\nXXXXXXX\n.XXXXX', center - 3 - (state == 'walk'), top + 4)
+            if state == 'party':
+                # The smiling eyes are further apart: the mask widens around them.
+                mask = put('XXXXXXXXX\nXXXXXXXXX\n.XXXXXXX\n..XXXXX', center - 4, top + 4)
         body = {p for p, c in pixels.items() if c in 'Cc'}
         result.append(dict(plain=set(), tips={p for p in body if pixels[p] == 'c'}, patches=body & set(patches), mask=body & set(mask)))
     return result

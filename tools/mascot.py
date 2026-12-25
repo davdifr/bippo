@@ -4,9 +4,10 @@ tone where the light, from the top left, does not reach.
 
 The artwork is SpriteCook's frame sheets in spritecook/, already at one pixel per cell. Here they are cut on the grid and
 reduced to the app's colours: nothing is resized and nothing is redrawn, except for lunch, whose food is drawn here on
-SpriteCook's body, and for the octopus, the mascot's other shape, which is in octopus.py. Shade and shadows are worked out here
-from the shapes, in volume(), so every pose, coat and object gets them the same way. Sun, cloud and moon are cut from the scenes in
-spritecook/sky/; sky, grass and stars are flat colours and single pixels, arranged around the mascot. Only one piece of sky moves at a time.
+SpriteCook's body, for the arms and the eyes of the party, too thin and too sleepy, and for the octopus, the mascot's other
+shape, which is in octopus.py. Shade and shadows are worked out here from the shapes, in volume(), so every pose, coat and
+object gets them the same way. Sun, cloud and moon are cut from the scenes in spritecook/sky/; sky, grass and stars are flat
+colours and single pixels, arranged around the mascot. Only one piece of sky moves at a time.
 
 Usage: python3 tools/mascot.py               writes PNGs and layouts to app/src/main/res
        python3 tools/mascot.py previews DIR  writes a sheet and one animation per state to DIR
@@ -289,6 +290,23 @@ def drink(coffee):
     return result
 
 
+def cheer(pixels):
+    """Both arms up, as thick as the paw that waves and as the one that holds the glass: SpriteCook's are one pixel thin, and
+    look like whiskers. The body moves one column to the right and the tail two, to make room for them. And the eyes smile:
+    SpriteCook's two dashes are those of a blink, and looked sleepy."""
+    tail = {p for p in pixels if p[0] > 13 or p[0] == 13 and p[1] > 8}
+    result = {(x + (2 if (x, y) in tail else 1), y): c for (x, y), c in pixels.items() if 0 < x < 13 or (x, y) in tail}
+    result |= {(14, y): 'C' for x, y in tail if x == 13}
+    # From the top: the air beside the head, open towards the sky or it would look like a slit, then the paw and the shoulder.
+    shape = ('...', 'CC.', 'CC.', 'CCC', '.CC')
+    arms = {(side, y): c for y, row in enumerate(shape, min(y for x, y in pixels if x == 0) - 1) for x, c in enumerate(row) for side in (x, 15 - x)}
+    result = {p: c for p, c in result.items() if arms.get(p) != '.'} | {p: 'C' for p, c in arms.items() if c == 'C'}
+    # One arch per eye, on the rows of the open ones: the right half of the dash is its top.
+    for x, y in sorted(p for p, c in result.items() if c == 'K')[1::2]:
+        result |= {(x - 1, y): 'C', (x - 1, y + 1): 'K', (x + 1, y + 1): 'K'}
+    return result
+
+
 def rim(of, inside):
     """The pixels [of] a shape on its lower right edge: those with nothing beyond them on the diagonal, which keeps the edge
     whole along a slope. What is one pixel thin has no edge: a tail would turn all dark."""
@@ -365,13 +383,15 @@ def markings(state, frames):
         # With the ball in front of an eye, the other one is enough.
         center = (left + right) // 2 if right - left >= half else right - half
         l, r, above, below, ground = center - half, center + half, top + eye_top, top + eye_bottom, max(y for _, y in body)
+        # Where the ear starts: the patch under it stays on the head, and off a paw raised beside it.
+        ear = min(x for x, y in body if y == top + 1)
         tests = dict(
             plain=lambda x, y: False,
             ears=lambda x, y: y <= top + 1 and x <= r + 4 or x > r + 6 and (y >= ground if lying else y < above),
             belly=lambda x, y: y >= below + 2 and abs(x - center) <= (3 if y > below + 2 else 2),
             stripes=lambda x, y: y in (top + 2, top + 3) and x - center in (-1, 1, 3) or r + 3 <= x <= r + 6 and y in ((below,) if lying else (below + 1, below + 3)),
             patches=lambda x, y: r - 1 <= x <= r + 2 and above - 1 <= y <= below + 1 or r + 1 <= x <= r + 4 and below + 3 <= y <= below + 4
-                or x <= l and above - 3 <= y <= above - 2,
+                or ear <= x <= l and above - 3 <= y <= above - 2,
             mask=lambda x, y: l - 1 <= x <= r + 1 and above - 1 <= y <= below + 1 or l <= x <= r and y == below + 2,
         )
         result.append({mark: {p for p in body if test(*p)} for mark, test in tests.items()})
@@ -382,7 +402,7 @@ def poses():
     result = {state: [frame(read_png(HERE / 'spritecook' / f'{SOURCE.get(state, state)}.png'), n, state == 'ball', state in GROUNDED, MARGIN.get(state, 2), state != 'party', state == 'annoyed') for n in chosen]
              for state, chosen in SHEETS.items()}
     # The jump: the same pose, one and two pixels higher.
-    result['party'] = [{(x, y - up): c for (x, y), c in result['party'][0].items()} for up in range(3)]
+    result['party'] = [{(x, y - up): c for (x, y), c in cheer(result['party'][0]).items()} for up in range(3)]
     # Whoever gets woken up: just the dirty look, then the pulsing anger mark. The app puts the poses in sequence.
     # The artwork is SpriteCook's original sampled at one pixel per cell: its own reduction had lost the mark.
     awake = result['annoyed'][0]
