@@ -58,6 +58,9 @@ data class Workday(
     val arrivedOnVacation: Boolean
         get() = mode == WorkMode.ABSENT && arrival != null && absenceType(note) != null
 
+    /** Marked by hand as a day without work, a long weekend or the office closed: an absence that nobody has to justify. */
+    val isDayOff: Boolean get() = mode == WorkMode.ABSENT && note?.trim().equals(DAY_OFF, ignoreCase = true)
+
     /** Minutes worked, null while the day is open. */
     val total: Int?
         get() = if (clockIn != null && clockOut != null) {

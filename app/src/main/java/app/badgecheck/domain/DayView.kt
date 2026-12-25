@@ -51,10 +51,11 @@ fun dayView(workday: Workday?, now: LocalDateTime, prefs: AppSettings = AppSetti
     if (workday == null) return DayView(idle, festive, START_BUTTONS, shortTitle = shortHoliday(idle), dayOff = dayOff != null)
     val clockIn = workday.clockIn
     if (clockIn == null) {
-        val absent = workday.mode == WorkMode.ABSENT
-        val title = if (absent) "Assente" else idle
+        // Marked as a day off, it is one like those of the calendar: whoever works anyway can still clock in.
+        val absent = workday.mode == WorkMode.ABSENT && !workday.isDayOff
+        val title = if (absent) "Assente" else if (workday.isDayOff) DAY_OFF else idle
         val type = if (absent) absenceType(workday.note) else null
-        val detail = workday.note ?: festive.takeIf { !absent }
+        val detail = if (workday.isDayOff) null else workday.note ?: festive.takeIf { !absent }
         return DayView(
             title = title,
             detail = detail,
@@ -62,7 +63,7 @@ fun dayView(workday: Workday?, now: LocalDateTime, prefs: AppSettings = AppSetti
             buttons = if (type != null) emptyList() else START_BUTTONS,
             shortTitle = if (type != null) "$title, $type" else shortHoliday(title),
             shortDetail = if (type != null) null else detail,
-            dayOff = !absent && dayOff != null,
+            dayOff = !absent && (dayOff != null || workday.isDayOff),
         )
     }
 

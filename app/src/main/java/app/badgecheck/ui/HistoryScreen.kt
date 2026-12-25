@@ -176,7 +176,6 @@ internal fun DayCell(
             val mode = workday?.takeIf { it.total != null }?.let { "${it.mode.label}, " }.orEmpty()
             contentDescription = "${date.format(DATE)}: $mode$description" + if (missing) ", mancano gli orari" else ""
         },
-        enabled = !date.isAfter(today),
         shape = MaterialTheme.shapes.small,
         color = workday?.let { colorOf(it.mode) } ?: Color.Transparent,
         contentColor = workday?.let { contentColorFor(colorOf(it.mode)) } ?: colors.onSurface,
@@ -201,6 +200,7 @@ internal fun DayCell(
             val below = when {
                 missing -> "manca"
                 workday == null -> absenceType(absence?.reason).orEmpty()
+                workday.isDayOff -> "libero"
                 workday.mode == WorkMode.ABSENT -> absenceType(workday.note) ?: "ass."
                 workday.total == null -> "oggi"
                 else -> (if (workday.isEstimated) "~" else "") + duration(workday.total!!)

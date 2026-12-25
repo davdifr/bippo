@@ -77,6 +77,24 @@ class DayViewTest {
     }
 
     @Test
+    fun `a day marked as off is one, and is no absence`() {
+        val bridge = Workday(today, WorkMode.ABSENT, note = "Giorno libero")
+        val dayView = dayView(bridge, today.atTime(10, 0))
+        assertEquals("Giorno libero" to null, dayView.title to dayView.detail)
+        assertTrue(dayView.dayOff)
+        assertEquals(listOf(BadgeAction.CLOCK_IN, BadgeAction.REMOTE), dayView.buttons.map { it.action })
+        assertNull(currentAlert(bridge, today.atTime(9, 30), AppSettings()))
+        assertTrue(AppSettings(water = true).isFree(bridge, today))
+        assertEquals(0 to 1, summary(listOf(bridge)).absences to summary(listOf(bridge.copy(note = "Ferie"))).absences)
+        // Set aside in advance too: an absence needs no times, whatever the date.
+        val edit = DayEdit(WorkMode.ABSENT, null, null, "Giorno libero")
+        assertNull(edit.error(today.plusDays(7), today.atTime(10, 0)))
+        assertTrue(applyEdit(edit, null, today.plusDays(7), 525).isDayOff)
+        // It pays like any day of rest that was due, but not before it comes.
+        assertEquals(0, nuggets(listOf(openWorkday.copy(date = today.minusDays(1)), bridge.copy(date = today.plusDays(1))), today))
+    }
+
+    @Test
     fun `the patron saint's day is a holiday only once chosen`() {
         val ambrose = LocalDate.of(2026, 12, 7)
         val milan = AppSettings(patron = MonthDay.of(12, 7))

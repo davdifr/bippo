@@ -19,6 +19,9 @@ fun editOf(workday: Workday?) = DayEdit(
     note = workday?.note.orEmpty(),
 )
 
+/** What an absence can be put down to with one tap; anything else goes in the note. */
+val ABSENCE_REASONS = listOf("Ferie", DAY_OFF)
+
 /** What prevents saving, or null if all is well. Only today may lack the clock-out. */
 fun DayEdit.error(date: LocalDate, now: LocalDateTime): String? = when {
     mode == WorkMode.ABSENT -> null
@@ -90,7 +93,7 @@ data class Summary(val inOffice: Int, val fromHome: Int, val absences: Int, val 
 fun summary(workdays: List<Workday>) = Summary(
     inOffice = workdays.count { it.mode == WorkMode.OFFICE },
     fromHome = workdays.count { it.mode == WorkMode.REMOTE },
-    absences = workdays.count { it.mode == WorkMode.ABSENT },
+    absences = workdays.count { it.mode == WorkMode.ABSENT && !it.isDayOff },
     minutes = workdays.sumOf { it.total ?: 0 },
     balance = workdays.sumOf { it.balance ?: 0 },
 )

@@ -2,6 +2,8 @@ package app.badgecheck.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,8 +11,11 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -29,6 +34,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.badgecheck.badgeApp
+import app.badgecheck.domain.ABSENCE_REASONS
+import app.badgecheck.domain.DAY_OFF
 import app.badgecheck.domain.DayEdit
 import app.badgecheck.domain.Origin
 import app.badgecheck.domain.WorkMode
@@ -76,6 +83,7 @@ fun DayScreen(date: LocalDate, onEdited: (Boolean) -> Unit, onClose: () -> Unit)
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DayForm(
     date: LocalDate,
@@ -85,7 +93,9 @@ private fun DayForm(
     onDelete: (Workday) -> Unit,
     onClose: () -> Unit,
 ) {
-    val initial = editOf(workday)
+    // A day still to come can only be set aside: there are no times to enter yet.
+    val future = date > LocalDate.now()
+    val initial = editOf(workday).let { if (future) it.copy(mode = WorkMode.ABSENT, clockIn = null, clockOut = null) else it }
     var mode by rememberSaveable { mutableStateOf(initial.mode) }
     var clockIn by rememberSaveable { mutableStateOf(initial.clockIn) }
     var clockOut by rememberSaveable { mutableStateOf(initial.clockOut) }
@@ -96,7 +106,31 @@ private fun DayForm(
     LaunchedEffect(edited) { onEdited(edited) }
     val today = date == LocalDate.now()
 
-    SegmentedPicker(WorkMode.entries, mode, WorkMode::label) { mode = it }
+    if (future) {
+        Text("Un giorno che deve ancora venire si può solo segnare come assenza.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    } else {
+        SegmentedPicker(WorkMode.entries, mode, WorkMode::label) { mode = it }
+    }
+    if (mode == WorkMode.ABSENT) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ABSENCE_REASONS.forEach { reason ->
+                val selected = note.trim().equals(reason, ignoreCase = true)
+                FilterChip(
+                    selected = selected,
+                    onClick = { note = if (selected) "" else reason },
+                    label = { Text(reason) },
+                    shape = CircleShape,
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
+                )
+            }
+        }
+        if (note.trim().equals(DAY_OFF, ignoreCase = true)) {
+            Text("Un ponte o una chiusura: nessun avviso, e non conta tra le assenze.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
     if (mode != WorkMode.ABSENT) {
         TimeField("Entrata", clockIn, workday?.clockInOrigin.takeIf { clockIn == workday?.clockIn }, LocalTime.of(8, 30)) {
             clockIn = it
