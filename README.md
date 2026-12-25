@@ -129,7 +129,7 @@ solo quando serve ed è largo quanto basta, la piantina chiude a sinistra.
 - **Se dimentichi l'uscita**, la pepita arriva quando controlli l'orario stimato.
 - **Il passato conta.** Chi usa già Bippo parte con le pepite del suo storico, dalla prima giornata timbrata con l'app.
 
-Nei giorni di festa il cielo dell'app fa la sua parte: dalla vigilia di Natale a Santo Stefano nevica, a Capodanno piovono coriandoli.
+Nei giorni di festa il cielo dell'app fa la sua parte: dalla vigilia di Natale a Santo Stefano nevica, e a Capodanno si abbassano le luci per i fuochi d'artificio.
 
 È un gioco senza ansia: niente serie da non interrompere, niente da comprare con soldi veri, e fermarsi di più non rende di più.
 

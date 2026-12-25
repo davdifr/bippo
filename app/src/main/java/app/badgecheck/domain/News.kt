@@ -13,7 +13,7 @@ val RELEASES = listOf(
             "Un giorno si può segnare come libero, anche in anticipo.",
             "Dallo storico il mese si esporta in un file.",
             "In collezione c’è la lava lamp, e gli oggetti arredano un angolo.",
-            "A Natale nevica, a Capodanno piovono coriandoli.",
+            "A Natale nevica, a Capodanno ci sono i fuochi d’artificio.",
         ),
     ),
 )

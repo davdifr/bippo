@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.IntState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -114,6 +115,9 @@ private val LARGE_PIXEL = 10.dp
 private const val CONFETTI = 48
 private const val FALL_STEPS = 70
 private val SNOW = Color(0xF2FFFFFF)
+
+/** What the scene fades into during the fireworks: the sky of the night, a little darker. */
+private val NIGHT_SHADE = Color(0xFF12143A)
 private val CONFETTI_COLORS = listOf(Palette.sun, Color(0xFFF0563A), Color(0xFF3F7CF0), Color(0xFF3F9F4F))
 
 /** Rows of sky: with the mascot, and on the screens where it is only a frame. */
@@ -178,8 +182,13 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
     val room = if (withMascot) roomArt(pause, sky, time.toLocalDate()) else null
     // How much of the scene the room takes: it slides in when the mascot gets there, and out when it has left.
     val roomShare by animateFloatAsState(if (pause.inBreakRoom) 1f else 0f, tween(if (animated) ROOM_SLIDE_MILLIS else 0, easing = LinearEasing), label = "room")
+    // The new year has its fireworks, in the office only: they stop while the mascot is away for a drink.
+    val fireworksTime = fireworksTime(withMascot && festivity(time.toLocalDate()) == Festivity.NEW_YEAR && !pause.inBreakRoom && roomShare == 0f)
+    val dimmed by remember { derivedStateOf { fireworksDarkness(fireworksTime.intValue) > 0.5f } }
+    // Read here and not in the effect, which would not run again when the lights go down.
+    val darkIcons = !sky.isDark && !darkTheme && !dimmed
     SideEffect {
-        val light = if (room != null && roomShare > 0.5f) room.light else !sky.isDark && !darkTheme
+        val light = if (room != null && roomShare > 0.5f) room.light else darkIcons
         window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = light }
     }
     val density = LocalDensity.current
@@ -203,9 +212,8 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
     val shootingStar = ImageBitmap.imageResource(R.drawable.sky_piece_shooting_star)
     val motion = skyMotion(night)
     val frames = decorationFrames(decorations, sky.isDark)
-    val festivity = if (withMascot) festivity(time.toLocalDate()) else null
-    val fallStep = confettiFall(mood == Mood.PARTY && (nugget.intValue < 0 || nuggetCounted(nugget.intValue)), festivity == Festivity.NEW_YEAR)
-    val snowStep = snowStep(festivity == Festivity.CHRISTMAS)
+    val fallStep = confettiFall(mood == Mood.PARTY && (nugget.intValue < 0 || nuggetCounted(nugget.intValue)))
+    val snowStep = snowStep(withMascot && festivity(time.toLocalDate()) == Festivity.CHRISTMAS)
     val clouds = when (sky) {
         Sky.SUNSET -> listOf(R.drawable.sky_piece_cloud_sunset, R.drawable.sky_piece_big_cloud_sunset)
         Sky.DUSK -> listOf(R.drawable.sky_piece_cloud_dusk, R.drawable.sky_piece_big_cloud_dusk)
@@ -296,6 +304,21 @@ fun Scene(mood: Mood?, look: MascotLook?, time: LocalDateTime, withMascot: Boole
                     .offset { IntOffset((lamp.x - LAVA_REACH) * pixel, topInset + lamp.y * pixel) }
                     .size(with(density) { ((art.width + 2 * LAVA_REACH) * pixel).toDp() }, with(density) { (art.height * pixel).toDp() }),
             )
+        }
+        if (withMascot) {
+            // On its own, so that the sky is not drawn again at each frame. Behind the mascot, which stays lit and whose eyes the sparks would cover.
+            Canvas(Modifier.fillMaxWidth().height(maxHeight)) {
+                val now = fireworksTime.intValue
+                if (now < 0) return@Canvas
+                val grid = PixelGrid(this, pixel, topInset)
+                fun shade(color: Color) {
+                    drawRect(color, size = Size(size.width, (topInset + rows * pixel).toFloat()))
+                    grid.fade(color, rows, columns)
+                }
+                shade(NIGHT_SHADE.copy(alpha = fireworksDarkness(now) * if (sky.isDark) 0.5f else 0.82f))
+                fireworksGlow(now) { color, strength -> shade(color.copy(alpha = strength)) }
+                fireworks(now, columns, TALL_SKY, grid::plot)
+            }
         }
         val step = pause.step
         // While it walks out and back in, what it was busy with waits on the ground.
@@ -426,40 +449,24 @@ private fun decorationFrames(decorations: Set<Decoration>, dark: Boolean): Map<D
     return current
 }
 
-/** The step of the confetti shower once the party starts; -1 when nothing is falling. On a [festive] day it comes back every so often. */
+/** The step of the confetti shower once the party starts; -1 when nothing is falling. */
 @Composable
-private fun confettiFall(party: Boolean, festive: Boolean): Int {
+private fun confettiFall(party: Boolean): Int {
     var step by remember { mutableIntStateOf(-1) }
     val viewContext = LocalContext.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(party, festive, lifecycle) {
-        suspend fun shower() {
-            for (n in 0..FALL_STEPS) {
-                step = n
-                delay(80)
-            }
-            step = -1
-        }
+    LaunchedEffect(party) {
         if (party && viewContext.animationsEnabled) {
             // Whether there is a nugget to wait for is known a moment after the party starts.
             delay(300)
-            shower()
-        } else if (festive && viewContext.animationsEnabled) {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                while (true) {
-                    delay(1_200)
-                    shower()
-                    delay(FESTIVE_PAUSE_MILLIS)
-                }
+            for (n in 0..FALL_STEPS) {
+                step = n
+                delay(80)
             }
         }
         step = -1
     }
     return step
 }
-
-/** How long the sky stays clear between two showers of the new year. */
-private const val FESTIVE_PAUSE_MILLIS = 24_000L
 
 /** One step of the snow. */
 private const val SNOW_MILLIS = 320L
