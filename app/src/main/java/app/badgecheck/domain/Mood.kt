@@ -11,8 +11,10 @@ import kotlin.math.roundToLong
 import kotlin.math.sin
 import kotlin.math.tan
 
-/** What the widget's mascot is doing. [leisure] is free time, with its pastimes. */
-enum class Mood(val leisure: Boolean = false) { GREETING, WORK, LUNCH, PARTY, BALL(true), COFFEE(true), BOOK(true), GAME(true), DRAWING(true), HEADPHONES(true), NIGHT }
+/** What the widget's mascot is doing. [leisure] is free time, with its pastimes: guitar and bubbles only once bought, see [Pastime]. */
+enum class Mood(val leisure: Boolean = false) {
+    GREETING, WORK, LUNCH, PARTY, BALL(true), COFFEE(true), BOOK(true), GAME(true), DRAWING(true), HEADPHONES(true), GUITAR(true), BUBBLES(true), NIGHT
+}
 
 private val WAKE_UP = LocalTime.of(5, 0)
 private val AFTERNOON = LocalTime.of(14, 0)
@@ -33,14 +35,14 @@ fun mood(workday: Workday?, now: LocalDateTime, prefs: AppSettings, party: Boole
         party && workday?.clockOut != null -> Mood.PARTY
         time < WAKE_UP || time >= EVENING -> Mood.NIGHT
         workday == null && prefs.isWorkingDay(now.toLocalDate()) && time < AFTERNOON -> Mood.GREETING
-        else -> pastime(now)
+        else -> pastime(now, prefs)
     }
 }
 
-/** In rotation: each slot takes the next pastime, and each day starts from a different one. No ball in the dark. */
-private fun pastime(now: LocalDateTime): Mood {
+/** In rotation: each slot takes the next pastime, and each day starts from a different one. No ball in the dark, and nothing that is not there to play with. */
+private fun pastime(now: LocalDateTime, prefs: AppSettings): Mood {
     val today = now.toLocalDate()
-    val pastimes = Mood.entries.filter { it.leisure }
+    val pastimes = Mood.entries.filter { it.leisure && it !in prefs.missing }
     fun after(selected: Mood) = pastimes[(pastimes.indexOf(selected) + 1) % pastimes.size]
     fun allowed(selected: Mood, moment: LocalDateTime) = if (selected == Mood.BALL && isDark(moment)) after(selected) else selected
     val slots = SLOTS.map(today::atTime).filter { it <= now }

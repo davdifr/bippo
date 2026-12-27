@@ -16,6 +16,13 @@ val RELEASES = listOf(
             "A Natale nevica, a Capodanno ci sono i fuochi d’artificio.",
         ),
     ),
+    Release(
+        40, "0.40",
+        listOf(
+            "In collezione ci sono due passatempi nuovi: chitarra e bolle di sapone.",
+            "Si prendono con le pepite, e si alternano agli altri nel tempo libero.",
+        ),
+    ),
 )
 
 /** The last version that had something to tell. */

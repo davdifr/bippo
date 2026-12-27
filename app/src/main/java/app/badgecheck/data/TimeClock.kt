@@ -15,6 +15,7 @@ import app.badgecheck.domain.HourBank
 import app.badgecheck.domain.Mine
 import app.badgecheck.domain.Mood
 import app.badgecheck.domain.PARTY_SECONDS
+import app.badgecheck.domain.Pastime
 import app.badgecheck.domain.Perimeter
 import app.badgecheck.domain.WorkMode
 import app.badgecheck.domain.Workday
@@ -122,6 +123,16 @@ class TimeClock(
         val mined = mine(LocalDate.now()).first().nuggets
         settings.edit { it.buy(decoration, mined) }
     }
+
+    /** The widget shows these: it may change pastime right away. */
+    suspend fun buy(pastime: Pastime) {
+        val mined = mine(LocalDate.now()).first().nuggets
+        updateSettings { it.buy(pastime, mined) }
+    }
+
+    /** Put away, a pastime leaves the rotation; taken out, it comes back. */
+    suspend fun putAway(pastime: Pastime, away: Boolean) =
+        updateSettings { it.copy(pastimesAway = if (away) it.pastimesAway + pastime else it.pastimesAway - pastime) }
 
     /** Vacation and leave from the selected calendar, including days still to come. */
     suspend fun absences(from: LocalDate, until: LocalDate, prefs: AppSettings): Map<LocalDate, Absence> =

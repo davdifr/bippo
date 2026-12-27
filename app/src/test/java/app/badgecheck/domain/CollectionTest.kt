@@ -34,6 +34,24 @@ class CollectionTest {
         assertEquals(1, away.balance(11))
     }
 
+    @Test fun `pastimes are paid from the same nuggets as the rest`() {
+        val bought = AppSettings().buy(Decoration.PLANT, mined = 75).buy(Pastime.GUITAR, mined = 75)
+        assertEquals(setOf(Pastime.GUITAR), bought.pastimes)
+        assertEquals(5, bought.balance(75))
+        assertEquals(bought, bought.buy(Pastime.GUITAR, mined = 300))
+        assertEquals(bought, bought.buy(Pastime.BUBBLES, mined = 149))
+        assertEquals(Pastime.entries.toSet(), bought.buy(Pastime.BUBBLES, mined = 150).pastimes)
+    }
+
+    @Test fun `only what is bought and out can be played with`() {
+        assertEquals(setOf(Mood.GUITAR, Mood.BUBBLES), AppSettings().missing)
+        val guitar = AppSettings(pastimes = setOf(Pastime.GUITAR))
+        assertEquals(setOf(Mood.BUBBLES), guitar.missing)
+        assertEquals(setOf(Mood.GUITAR, Mood.BUBBLES), guitar.copy(pastimesAway = setOf(Pastime.GUITAR)).missing)
+        // Put away, it is still paid for.
+        assertEquals(0, guitar.copy(pastimesAway = setOf(Pastime.GUITAR)).balance(60))
+    }
+
     @Test fun `a tap goes through every colour of the lava lamp and starts again`() {
         var color = AppSettings().lavaColor
         val seen = LavaColor.entries.map { color.also { color = color.next } }

@@ -39,6 +39,7 @@ import app.badgecheck.animationsEnabled
 import app.badgecheck.badgeApp
 import app.badgecheck.domain.Decoration
 import app.badgecheck.domain.Mine
+import app.badgecheck.domain.Pastime
 import app.badgecheck.domain.balance
 import app.badgecheck.domain.nuggetCount
 import java.time.LocalDate
@@ -102,45 +103,74 @@ fun CollectionScreen(today: LocalDate, onClose: () -> Unit) {
             }
             Text("+1 a fine giornata, +1 con tutta l’acqua del giorno.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             SectionCard {
+                Text("Passatempi", Modifier.asHeading(), style = MaterialTheme.typography.titleMedium)
+                Text("Si alternano a quelli che ha già, nel tempo libero.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Pastime.entries.forEach { pastime ->
+                    val away = pastime in prefs.pastimesAway
+                    CollectionRow(
+                        pastime.label, null, pastime.price, balance, largeText,
+                        // Put away, it is still there to take out again.
+                        state = if (pastime !in prefs.pastimes) null else if (away) "Riprendi" else "Metti via",
+                        icon = { PixelImage(pastime.icon, 4.dp) },
+                        onBuy = { app.timeClock.buy(pastime) },
+                        onToggle = { app.timeClock.putAway(pastime, !away) },
+                    )
+                }
+            }
+            SectionCard {
+                Text("Soprammobili", Modifier.asHeading(), style = MaterialTheme.typography.titleMedium)
                 Decoration.entries.forEach { decoration ->
-                    val owned = decoration in prefs.owned
                     val hidden = decoration in prefs.hidden
-                    val button = @Composable {
-                        if (owned) {
-                            SecondaryButton(if (hidden) "Mostra" else "Metti via") {
-                                app.scope.launch {
-                                    app.settings.edit { it.copy(hidden = if (hidden) it.hidden - decoration else it.hidden + decoration) }
-                                }
-                            }
-                        } else {
-                            SecondaryButton("Prendi", active = balance >= decoration.price) {
-                                app.scope.launch { app.timeClock.buy(decoration) }
-                            }
-                        }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Box(Modifier.size(40.dp), Alignment.Center) { PixelImage(decoration.icon, 4.dp, lava = prefs.lavaColor) }
-                        Column(Modifier.weight(1f)) {
-                            Text(decoration.label, style = MaterialTheme.typography.titleMedium)
-                            decoration.hint?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
-                            // Once bought, the button already tells whether it is out or put away.
-                            if (!owned) {
-                                Row(
-                                    Modifier.clearAndSetSemantics { contentDescription = nuggetCount(decoration.price) },
-                                    Arrangement.spacedBy(6.dp),
-                                    Alignment.CenterVertically,
-                                ) {
-                                    PixelImage(NUGGET, 2.dp)
-                                    Text("${decoration.price}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                            if (largeText) button()
-                        }
-                        if (!largeText) button()
-                    }
+                    CollectionRow(
+                        decoration.label, decoration.hint, decoration.price, balance, largeText,
+                        state = if (decoration !in prefs.owned) null else if (hidden) "Mostra" else "Metti via",
+                        icon = { PixelImage(decoration.icon, 4.dp, lava = prefs.lavaColor) },
+                        onBuy = { app.timeClock.buy(decoration) },
+                        onToggle = { app.settings.edit { it.copy(hidden = if (hidden) it.hidden - decoration else it.hidden + decoration) } },
+                    )
                 }
             }
             SecondaryButton("Torna a Oggi", Modifier.fillMaxWidth(), onClick = onClose)
         }
+    }
+}
+
+/** One thing to take: its [price] until it is bought, then [state], what its button does with it. */
+@Composable
+private fun CollectionRow(
+    label: String,
+    hint: String?,
+    price: Int,
+    balance: Int,
+    largeText: Boolean,
+    state: String?,
+    icon: @Composable () -> Unit,
+    onBuy: suspend () -> Unit,
+    onToggle: suspend () -> Unit,
+) {
+    val app = LocalContext.current.badgeApp
+    val button = @Composable {
+        if (state != null) SecondaryButton(state) { app.scope.launch { onToggle() } }
+        else SecondaryButton("Prendi", active = balance >= price) { app.scope.launch { onBuy() } }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Box(Modifier.size(40.dp), Alignment.Center) { icon() }
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.titleMedium)
+            hint?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
+            // Once bought, the button already tells whether it is out or put away.
+            if (state == null) {
+                Row(
+                    Modifier.clearAndSetSemantics { contentDescription = nuggetCount(price) },
+                    Arrangement.spacedBy(6.dp),
+                    Alignment.CenterVertically,
+                ) {
+                    PixelImage(NUGGET, 2.dp)
+                    Text("$price", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (largeText) button()
+        }
+        if (!largeText) button()
     }
 }

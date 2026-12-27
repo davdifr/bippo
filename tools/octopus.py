@@ -63,7 +63,7 @@ GLASS = 'HHHH\nYYYY\nYYYY\nYYYY\nYYYY'
 CUP = 'HHHHH\n.TTT.\n.HHH.\n.TTT.\n.TTT.'
 PUFFS = ('..I\n.II', '..II\nIIII\n.III', '..I..\nI...I\n.....\n.I.I')
 TOP = 2  # the row of the top of its head, when it stands
-BEHIND = {'ball', 'book', 'coffee', 'game', 'drawing'}  # where it stands one pixel further back than the object
+BEHIND = {'ball', 'book', 'coffee', 'game', 'drawing', 'guitar', 'bubbles'}  # where it stands one pixel further back than the object
 
 
 def put(drawing, x0=0, y0=0):
@@ -149,6 +149,18 @@ def headphones(n):
     return standing(LEGS_CURLED if n == 2 else LEGS, eyes='shut' if n == 2 else 'open', bob=bob) | put(band, 1, 2 + bob)
 
 
+def guitar(n, other):
+    """It taps the beat with its feet. The guitar stays where it is: one row up, its neck would touch an eye."""
+    played = {p: c for p, c in held(other[0], 'BMK').items() if c != 'K' or p[1] > 8}
+    return behind(taps(n), eyes='shut' if n == 3 else 'open') | played | held(other[n], 'A', 0)
+
+
+def bubbles(n, other):
+    """Wand and bubbles are where the other shape has them, on the right: there is no tail to move out of the way."""
+    eyes = 'high' if 0 < n < 4 else 'shut' if n == 6 else 'open'
+    return behind(taps(n) if n > 3 else LEGS, eyes) | held(other[n], 'YUW', 0)
+
+
 def party(n):
     pixels = standing(LEGS_PARTY, 8, 'smiling') | put('cc\ncc\nCCC', 0, 6) | put('.cc\n.cc\nCCC', 14, 6)
     return {(x, y - n): c for (x, y), c in pixels.items()}
@@ -181,6 +193,8 @@ def poses(other, burgers):
         game=[screen(n, other['game']) for n in range(6)],
         drawing=[screen(n, other['drawing']) for n in range(6)],
         headphones=[headphones(n) for n in range(4)],
+        guitar=[guitar(n, other['guitar']) for n in range(4)],
+        bubbles=[bubbles(n, other['bubbles']) for n in range(7)],
         party=[party(n) for n in range(3)],
         night=[lying(n) | held(other['night'][n], 'Y') for n in range(3)],
         sleep=[lying(n) for n in range(3)],

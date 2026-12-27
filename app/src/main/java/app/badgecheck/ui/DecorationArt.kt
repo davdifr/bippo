@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.Dp
 import kotlin.math.abs
 import app.badgecheck.domain.Decoration
 import app.badgecheck.domain.LavaColor
+import app.badgecheck.domain.Pastime
 
 /** A drawing one character per pixel; the dot is empty. */
 class PixelArt(vararg val rows: String) {
@@ -231,6 +232,37 @@ val Decoration.art: PixelArt get() = frames.first().art
 
 /** What stands for it in the list of the collection. */
 val Decoration.icon: PixelArt get() = if (this == Decoration.LAMP) LAMP_ICON else art
+
+private val GUITAR_ICON = PixelArt(
+    "........yy",
+    ".......Tyy",
+    "......T...",
+    "...yyT....",
+    ".yyyyyy...",
+    "yyykkyy...",
+    "yyyyyyY...",
+    ".yyyyY....",
+    "..yYY.....",
+)
+
+private val BUBBLES_ICON = PixelArt(
+    "......bb.",
+    ".....be.b",
+    ".....b..b",
+    ".yy...bb.",
+    "y..y.....",
+    "y..Y.....",
+    ".yY......",
+    ".y.......",
+    ".y.......",
+)
+
+/** What stands for it in the list of the collection: the mascot's own artwork is in tools/mascot.py. */
+val Pastime.icon: PixelArt
+    get() = when (this) {
+        Pastime.GUITAR -> GUITAR_ICON
+        Pastime.BUBBLES -> BUBBLES_ICON
+    }
 
 /** The drawing on its own, outside the scene. With a [tint] it is all of that colour: only its outline is left. */
 @Composable

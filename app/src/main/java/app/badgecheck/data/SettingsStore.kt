@@ -19,6 +19,7 @@ import app.badgecheck.domain.MascotForm
 import app.badgecheck.domain.MascotLook
 import app.badgecheck.domain.MascotMark
 import app.badgecheck.domain.Office
+import app.badgecheck.domain.Pastime
 import app.badgecheck.domain.Side
 import app.badgecheck.domain.WATER_GOALS
 import app.badgecheck.domain.WaterReminder
@@ -54,6 +55,8 @@ private val LUNCH_END = stringPreferencesKey("pranzo_fine")
 private val MASCOT = stringPreferencesKey("mascotte")
 private val OWNED = stringSetPreferencesKey("oggetti")
 private val HIDDEN = stringSetPreferencesKey("oggetti_nascosti")
+private val PASTIMES = stringSetPreferencesKey("passatempi")
+private val PASTIMES_AWAY = stringSetPreferencesKey("passatempi_via")
 private val LAVA_COLOR = stringPreferencesKey("lava_colore")
 private val WATER = booleanPreferencesKey("acqua")
 private val WATER_GOAL = intPreferencesKey("acqua_obiettivo")
@@ -93,6 +96,8 @@ class SettingsStore(private val context: Context) {
             preferences.put(MASCOT, updatedSettings.mascot?.stored)
             preferences[OWNED] = updatedSettings.owned.map { it.name }.toSet()
             preferences[HIDDEN] = updatedSettings.hidden.map { it.name }.toSet()
+            preferences[PASTIMES] = updatedSettings.pastimes.map { it.name }.toSet()
+            preferences[PASTIMES_AWAY] = updatedSettings.pastimesAway.map { it.name }.toSet()
             preferences[LAVA_COLOR] = updatedSettings.lavaColor.name
             preferences[WATER] = updatedSettings.water
             preferences[WATER_GOAL] = updatedSettings.waterGoal
@@ -151,6 +156,9 @@ internal fun mascot(stored: String): MascotLook? {
 private fun decorations(stored: Set<String>?): Set<Decoration> =
     Decoration.entries.filter { it.name in stored.orEmpty() }.toSet()
 
+private fun pastimes(stored: Set<String>?): Set<Pastime> =
+    Pastime.entries.filter { it.name in stored.orEmpty() }.toSet()
+
 private fun settings(preferences: Preferences): AppSettings {
     val defaults = AppSettings()
     val latitude = preferences[LATITUDE]
@@ -175,6 +183,8 @@ private fun settings(preferences: Preferences): AppSettings {
         mascot = preferences[MASCOT]?.let(::mascot),
         owned = decorations(preferences[OWNED]),
         hidden = decorations(preferences[HIDDEN]),
+        pastimes = pastimes(preferences[PASTIMES]),
+        pastimesAway = pastimes(preferences[PASTIMES_AWAY]),
         lavaColor = LavaColor.entries.find { it.name == preferences[LAVA_COLOR] } ?: defaults.lavaColor,
         water = preferences[WATER] ?: defaults.water,
         waterGoal = preferences[WATER_GOAL]?.takeIf { it in WATER_GOALS } ?: defaults.waterGoal,

@@ -7,7 +7,8 @@ import org.junit.Test
 class NewsTest {
     @Test
     fun `whoever updates is told what came after the version they had`() {
-        assertEquals(listOf(LATEST_NEWS), newsSince(BEFORE_NEWS).map { it.code })
+        assertEquals(listOf(40, 39), newsSince(BEFORE_NEWS).map { it.code })
+        assertEquals(listOf(LATEST_NEWS), newsSince(39).map { it.code })
         assertTrue(newsSince(LATEST_NEWS).isEmpty())
         // Newest first, whatever was skipped.
         assertEquals(RELEASES.map { it.code }.sortedDescending(), newsSince(0).map { it.code })

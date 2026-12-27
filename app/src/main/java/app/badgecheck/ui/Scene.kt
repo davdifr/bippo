@@ -593,6 +593,8 @@ private val Mood.art: MascotArt
         Mood.DRAWING -> MascotArt(R.array.mascot_drawing, R.array.mascot_drawing_0, R.array.mascot_drawing_5)
         Mood.BOOK -> MascotArt(R.array.mascot_book, R.array.mascot_book_0, R.array.mascot_book_4)
         Mood.HEADPHONES -> MascotArt(R.array.mascot_headphones, R.array.mascot_headphones_0, R.array.mascot_headphones_3)
+        Mood.GUITAR -> MascotArt(R.array.mascot_guitar, R.array.mascot_guitar_0, R.array.mascot_guitar_3)
+        Mood.BUBBLES -> MascotArt(R.array.mascot_bubbles, R.array.mascot_bubbles_0, R.array.mascot_bubbles_3)
         Mood.NIGHT -> MascotArt(R.array.mascot_sleep, R.array.mascot_sleep_0, R.array.mascot_annoyed_1)
     }
 

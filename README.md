@@ -69,7 +69,7 @@ contano comunque.
 
 Un pizzico di gioco per rendere più simpatica una cosa noiosa. Al lavoro mette il casco, a pranzo si concede hamburger e bibita
 (orario modificabile), all'uscita festeggia, poi passa a palla, caffè, libro, videogioco, disegno o musica, cambiando ogni 45
-minuti. Alle dieci di sera va a dormire.
+minuti. Chitarra e bolle di sapone si aggiungono con le [pepite](#le-pepite). Alle dieci di sera va a dormire.
 
 <div align="center">
 <img src="images/mascot.png" width="600" alt="Tutte le pose della mascotte">
@@ -123,6 +123,14 @@ solo quando serve ed è largo quanto basta, la piantina chiude a sinistra.
 <div align="center">
 <img src="images/lava-lamp.gif" width="560" alt="Di notte, l’angolo con piantina, tavolino, boccia e lampada: a ogni tocco la lava lamp passa da rosa ad arancio, giallo, verde, azzurro e viola">
 </div>
+
+Con le pepite si prendono anche nuovi passatempi: entrano nel giro del tempo libero insieme agli altri, nell'app e nel widget.
+Messi via escono dal giro, e si riprendono quando vuoi.
+
+| Passatempo | Pepite | |
+|---|---|---|
+| Chitarra | 60 | Suona a tempo, e ogni tanto sale una nota |
+| Bolle di sapone | 80 | Soffia nel cerchietto e guarda la bolla volare via e scoppiare |
 
 - **Una per giornata, lunga o corta.** Valgono anche ferie, assenze e weekend lavorati.
 - **Anche l'acqua vale.** Ogni bicchiere è una parte di pepita, fino a una intera al giorno.

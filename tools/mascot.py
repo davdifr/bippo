@@ -4,8 +4,8 @@ tone where the light, from the top left, does not reach.
 
 The artwork is SpriteCook's frame sheets in spritecook/, already at one pixel per cell. Here they are cut on the grid and
 reduced to the app's colours: nothing is resized and nothing is redrawn, except for lunch, whose food is drawn here on
-SpriteCook's body, for the arms and the eyes of the party, too thin and too sleepy, and for the octopus, the mascot's other
-shape, which is in octopus.py. Shade and shadows are worked out here from the shapes, in volume(), so every pose, coat and
+SpriteCook's body, for the arms and the eyes of the party, too thin and too sleepy, for the pastimes bought with nuggets, drawn
+here on the body that bobs under the headphones, and for the octopus, the mascot's other shape, which is in octopus.py. Shade and shadows are worked out here from the shapes, in volume(), so every pose, coat and
 object gets them the same way. Sun, cloud and moon are cut from the scenes in spritecook/sky/; sky, grass and stars are flat
 colours and single pixels, arranged around the mascot. Only one piece of sky moves at a time.
 
@@ -44,6 +44,8 @@ STATES = dict(
     ball='0:1500 1:140 2:300 3:140 0:200 1:140 2:300 3:140 0:2600',
     book='0:2600 1:180 2:220 3:2400 4:220 3:1800',
     headphones='0:420 1:160 2:260 1:160 0:420 1:160 2:260 1:160 0:420 3:1100',
+    guitar='0:420 1:160 2:260 1:160 0:420 1:160 2:260 1:160 0:420 3:1100',
+    bubbles='0:1400 1:300 2:260 3:420 4:520 5:260 6:900',
     coffee='0:2400 1:160 2:1500 1:160 0:2200 1:160 2:1200 1:160',
     game='0:700 1:400 3:400 4:400 1:400 3:400 5:300 0:600 1:400 4:400 0:1400 2:260 1:900',
     lunch='0:1800 1:420 2:260 3:260 2:260 3:260 2:1100 4:420 5:260 6:260 5:260 6:260 5:900 7:1500 5:1800',
@@ -61,6 +63,17 @@ LUNCH = (dict(B='e39a45', S='fff0c9', G='4fae3c', M='7a4025', T='e2453a'), dict(
 BURGERS = (('.BBBBB.', 'BSBBSBB', 'GGGGGGG', 'MYYMMYM', '.BBBBB.'),
            ('.BBBB', 'BSBB', 'GGGG', 'MYYMM', '.BBBB'),
            ('.BB', 'BS', 'GG', 'MYY', '.BB'))
+# The pastimes bought with nuggets. The guitar is yellow like the other things, which shows on every coat: wood colour got lost
+# on the warm ones. M is its neck, darker than any coat, and A its note, orange: it shows on the sky by day and by night.
+# U is the rim of a soap bubble and W its glint. Light and dark theme.
+GUITAR_TINTS = (dict(B=LIGHT['Y'], M='5c3018', A='e39a45'), dict(B=DARK['Y'], M='6b3a20', A='eba552'))
+BUBBLE_TINTS = (dict(U='5fa9ea', W='ffffff'), dict(U='9fd0ff', W='e8f0ff'))
+GUITAR = ('............BB', '.....BB...MMBB', '.BBB.BBBMMMM..', 'BBBBBBBBMM....', 'BBBKKBBB......', 'BBBBBBB.......', '.BBB..........')
+NOTE = ('.A', '.A', 'AA')
+WAND = ('.YY.', 'Y..Y', 'Y..Y', '.YY.', '.Y..', '.Y..')
+FILM = ('....', '.UU.', '.UU.')
+BUBBLE, BIG_BUBBLE = ('.U.', 'U.U', '.U.'), ('.UUU.', 'UW..U', 'U...U', 'U...U', '.UUU.')
+POP, SMALL_POP = ('W...W', '.....', '.....', 'W...W'), ('W.W', '...', 'W.W')
 DRINK = ('..T..', '..T..', 'HHHHH', '.TTT.', '.HHH.', '.TTT.', '.TTT.')
 SIP = ('TTT...', '.HHHHH', '..TTT.', '..HHH.', '..TTT.')
 
@@ -112,7 +125,7 @@ ROOM_HEIGHT = 36 + 3
 BOTTLE, COOLER_AT, BOTTLE_LEVELS = (6, 7), (3, 18), 12
 BUBBLES, BUBBLE_STEP, BUBBLES_AFTER = ([(2, 6)], [(2, 5)], [(2, 4), (3, 6)], [(2, 3), (3, 5)], [(2, 2), (3, 4)], [(3, 3)]), 180, 900
 # The states that leave something on the ground (the octopus has the same things, but wider headphones), and the row where the paws begin: above are eyes and what is worn.
-LEFT_BEHIND, HELD = 'work lunch ball coffee book game drawing headphones headphones_octopus'.split(), 9
+LEFT_BEHIND, HELD = 'work lunch ball coffee book game drawing headphones headphones_octopus guitar bubbles'.split(), 9
 
 # What the things on the ground do on their own: one small gesture each, then a pause. The drawing stays still. One trip lasts
 # about 13 seconds: two rounds, and the mascot is back during the second pause.
@@ -121,7 +134,8 @@ LEFT_ROUND = 7000
 LEFT_TINTS = (dict(W='ffffff', A='1b1838', F='f0893a'), dict(W='cfd3f5', A='f3efff', F='f0893a'))
 
 # Poses shown on their own, besides the first, which stands in for the animation when those are turned off: the reactions in Scene.kt.
-ALONE = dict(greeting=(0, 2), lunch=(0, 3), ball=(0, 2), coffee=(0, 2), game=(0, 5), drawing=(0, 5), book=(0, 4), headphones=(0, 3), annoyed=(0, 1, 2, 3, 4, 5))
+ALONE = dict(greeting=(0, 2), lunch=(0, 3), ball=(0, 2), coffee=(0, 2), game=(0, 5), drawing=(0, 5), book=(0, 4), headphones=(0, 3), guitar=(0, 3), bubbles=(0, 3),
+             annoyed=(0, 1, 2, 3, 4, 5))
 # The coats, in the order of MascotColor.kt: body in the light theme; the dark one is a little lighter.
 # They keep clear of sky, grass and the objects the mascot holds. Pink is not used: in the app it means clock-out.
 COATS = dict(violet=(LIGHT['C'], DARK['C']), blue='5aaee6', teal='3fa9a5', mint='5cc9a0', olive='94a544', cream='ead3a4',
@@ -136,12 +150,12 @@ INK = 'b9b2e6'
 # The light comes from the top left. The lower right edge of the body is a shade darker, and so is the ground between the feet:
 # ink at this opacity over whatever is there, so that it suits every coat, marking and ground. The objects have their own darker tone.
 SHADE, OBJECT_SHADE = 0.17, 0.2
-# The colours of the objects that take the darker tone, and what is too small or too brief to count as an object: steam, ant, wings, ink, anger.
-SHADED, LOOSE = 'YNHBGMT', 'WAFIR'
+# The colours of the objects that take the darker tone, and what is too small or too brief to count as an object: steam, ant or note, wings, ink, anger, bubbles.
+SHADED, LOOSE = 'YNHBGMT', 'WAFIRU'
 
 # The sky of the 4×1: three widths, depending on how many buttons there are. It is taller than the widget, which shows its lower part.
-SKIES = dict(day='ball coffee lunch book game drawing headphones greeting work', sunset='ball coffee lunch book game drawing headphones greeting work',
-             dusk='party coffee lunch book game drawing headphones greeting work', evening='party coffee lunch book game drawing headphones greeting work', night='sleep')
+SKIES = dict(day='ball coffee lunch book game drawing headphones guitar bubbles greeting work', sunset='ball coffee lunch book game drawing headphones guitar bubbles greeting work',
+             dusk='party coffee lunch book game drawing headphones guitar bubbles greeting work', evening='party coffee lunch book game drawing headphones guitar bubbles greeting work', night='sleep')
 WIDTHS = (26, 33, 48)
 SKY_HEIGHT, VISIBLE = 36, 18
 SETTING_ROWS = 5  # of the sun, above the grass
@@ -307,21 +321,59 @@ def cheer(pixels):
     return result
 
 
+def placed(shape, left, above):
+    return {(left + x, above + y): c for y, row in enumerate(shape) for x, c in enumerate(row) if c != '.'}
+
+
+def bare(frame):
+    """The body under the headphones: their pixels go back to being body, except the band where it bridges the air between the ears."""
+    band = min(y for (_, y), c in frame.items() if c == 'Y')
+    return {p: 'C' if c == 'Y' else c for p, c in frame.items() if not (c == 'Y' and p[1] == band and 5 <= p[0] <= 8)}
+
+
+def gaze(frame, shut):
+    """The same body with its eyes open, or shut as in a blink."""
+    low = max(y for (_, y), c in frame.items() if c == 'K')
+    marks = [(x + side, low) for x in (4, 8) for side in (-1, 0, 1)] if shut else [(x, y) for x in (4, 8) for y in (low - 1, low)]
+    return {p: 'C' if c == 'K' else c for p, c in frame.items()} | dict.fromkeys(marks, 'K')
+
+
+def guitar(bob):
+    """It keeps the beat with its whole body, as under the headphones, the guitar across its belly: on the stretch the guitar
+    goes up with it and a note comes out, and at the end it shuts its eyes on the last one."""
+    def pose(n, up=0, note=None):
+        return bob[n] | placed(GUITAR, 0, 7 - up) | (placed(NOTE, *note) if note else {})
+
+    return [pose(0), pose(1), pose(2, 1, (15, 0)), pose(3, note=(16, 1))]
+
+
+def bubbles(bob):
+    """It lifts the wand, blows with its eyes shut, and watches the bubble grow, fly off and burst while a smaller one follows.
+    The wand is on the right, and the tail swings down: that corner of the sky is the only free one."""
+    squashed, standing, stretched, dreamy = bob
+    low, high = placed(WAND, 11, 8), placed(WAND, 11, 6)
+    blowing, watching = gaze(stretched, True) | high, gaze(dreamy, False) | low
+    return [standing | low, blowing | placed(FILM, 11, 6), blowing | placed(BUBBLE, 15, 5), blowing | placed(BIG_BUBBLE, 14, 2),
+            watching | placed(BIG_BUBBLE, 14, 0) | placed(BUBBLE, 14, 6), watching | placed(POP, 14, 0) | placed(BUBBLE, 14, 5),
+            dreamy | low | placed(SMALL_POP, 14, 3)]
+
+
 def rim(of, inside):
     """The pixels [of] a shape on its lower right edge: those with nothing beyond them on the diagonal, which keeps the edge
     whole along a slope. What is one pixel thin has no edge: a tail would turn all dark."""
     return {(x, y) for x, y in of if (x + 1, y + 1) not in inside and (x - 1, y - 1) in inside}
 
 
-def objects(things):
-    """What the mascot holds or wears, as groups of touching pixels. The eyes are no object: dark pixels on their own."""
+def objects(things, corners=False):
+    """What the mascot holds or wears, as groups of touching pixels: by a side, or with [corners] by a corner too.
+    The eyes are no object: dark pixels on their own."""
     left, groups = {p for p, c in things.items() if c not in LOOSE}, []
     while left:
         group, queue = set(), [left.pop()]
         while queue:
             x, y = q = queue.pop()
             group.add(q)
-            near = {(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)} & left
+            near = {(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if corners or not (dx and dy)} & left
             left -= near
             queue += near
         if {things[p] for p in group} != {'K'}:
@@ -348,7 +400,8 @@ def volume(pixels, feet=None, lift=0):
 
 def colors_of(state):
     """The colours of a state, for light and dark theme, each with its darker tone."""
-    own = LUNCH if state == 'lunch' else [{'Y': color} for color in ACCESSORIES[state]] if state in ACCESSORIES else ({}, {})
+    own = dict(lunch=LUNCH, guitar=GUITAR_TINTS, bubbles=BUBBLE_TINTS).get(state) or (
+        [{'Y': color} for color in ACCESSORIES[state]] if state in ACCESSORIES else ({}, {}))
     themes = [base | dict(I=INK) | colors for base, colors in zip((LIGHT, DARK), own)]
     return [tints | {f"{k}'": mix(t, LIGHT['K'], OBJECT_SHADE) for k, t in tints.items() if k in SHADED} for tints in themes]
 
@@ -414,6 +467,8 @@ def poses():
     result['walk_right'] = [{(WIDTH - 1 - x, y): c for (x, y), c in pixels.items()} for pixels in result['walk']]
     result['drink'] = drink(result['coffee'])
     result['sleep'] = [{p: c for p, c in pixels.items() if c != 'Y'} for pixels in result['sleep']]
+    bob = [bare(pixels) for pixels in result['headphones']]
+    result['guitar'], result['bubbles'] = guitar(bob), bubbles(bob)
     return result
 
 
@@ -732,7 +787,9 @@ def bottle(light, theme, used, bubbles=()):
 def left_behind(pixels):
     """What stays on the ground when the mascot goes for a drink. The same pixels as in its paws, or they would seem to change size:
     what it holds does not move, helmet and headphones come off the head, beside the rest if there is any."""
-    worn = {p for p, c in pixels.items() if c == 'Y' and p[1] < HELD}
+    yellow = {p: c for p, c in pixels.items() if c == 'Y'}
+    # Worn is what ends above the paws: a wand that starts up there and reaches the ground is held, ring and all.
+    worn = {p for group in objects(yellow, corners=True) if max(y for _, y in group) < HELD for p in group}
     held = {p: c for p, c in pixels.items() if c not in 'Cc' and p not in worn and not (c == 'K' and p[1] < HELD)}
     if not worn:
         return held
@@ -777,6 +834,10 @@ def left_motions(left):
     def note(state, x):
         return [(spots(state, 'A', [(x + n % 2, 6 - n), (x + n % 2, 5 - n), (x + n % 2, 4 - n), (x + n % 2 + 1, 4 - n)]), 260) for n in range(5)]
 
+    # A bubble leaves the wand on its own, wobbles up and bursts.
+    wand = left['bubbles']
+    rising = [(wand | placed(BUBBLE, x, y), 260) for x, y in ((12, 5), (13, 4), (12, 3), (13, 2), (12, 1))] + [(wand | placed(SMALL_POP, 12, 0), 220)]
+
     motions = dict(
         work=[(laptop, 1800), (light_off, 300), (laptop, 300), (light_off, 300)],
         lunch=[(lunch, 1500), (ant(9), 200), (ant(8), 200), (ant(7), 700)] + [(ant(x, [(x, 12)]), 200) for x in (7, 8, 9, 10)],
@@ -786,7 +847,8 @@ def left_motions(left):
             + [(butterfly(6, 7, is_open), ms) for is_open, ms in ((False, 700), (True, 200), (False, 500), (True, 200), (False, 500))]
             + flight((7, 5), (9, 4), (11, 2), (13, 3), (15, 2), (17, 1)),
         game=[(game, 1500)] + run * 2 + [(dark, 250), (spots('game', 'H', screen), 160), (dark, 250)],
-    ) | {state: [(left[state], 700)] + note(state, 5) + [(left[state], 700)] + note(state, 8) for state in ('headphones', 'headphones_octopus')}
+        bubbles=[(wand, 900)] + rising + [(wand, 900)] + rising,
+    ) | {state: [(left[state], 700)] + note(state, 5) + [(left[state], 700)] + note(state, 8) for state in ('headphones', 'headphones_octopus', 'guitar')}
     for state, frames in motions.items():
         frames.append((left[state], LEFT_ROUND - sum(ms for _, ms in frames)))
         assert frames[-1][1] > 1200 and all(0 <= x < WIDTH and 0 <= y < HEIGHT for pixels, _ in frames for x, y in pixels), state

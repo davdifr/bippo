@@ -126,7 +126,27 @@ class MoodTest {
                 seen += first
             }
         }
-        assertEquals(Mood.entries.filter { it.leisure }.toSet(), seen)
+        // Guitar and bubbles are bought with nuggets: until then they are not there to play with.
+        assertEquals(Mood.entries.filter { it.leisure }.toSet() - Mood.GUITAR - Mood.BUBBLES, seen)
+    }
+
+    @Test fun `a pastime bought joins the rotation, and leaves it when put away`() {
+        fun day(prefs: AppSettings, date: LocalDate = tuesday): List<Mood> {
+            val vacation = Workday(date, WorkMode.ABSENT, note = "Ferie")
+            return (300L until 1320L step 45L).map { mood(vacation, date.atStartOfDay().plusMinutes(it), prefs) }
+        }
+        fun year(prefs: AppSettings) = (0L..364L).flatMap { day(prefs, tuesday.plusDays(it)) }.toSet()
+        val all = AppSettings(pastimes = Pastime.entries.toSet())
+        assertEquals(Mood.entries.filter { it.leisure }.toSet(), year(all))
+        // In turn like the others: never the same twice in a row, and bubbles by night too.
+        for (date in listOf(tuesday, tuesday.plusMonths(6))) day(all, date).zipWithNext { before, after -> assertTrue("$date $before", before != after) }
+        assertTrue(Mood.BUBBLES in day(all).takeLast(6))
+        val guitarOnly = AppSettings(pastimes = setOf(Pastime.GUITAR))
+        assertTrue(Mood.GUITAR in year(guitarOnly))
+        assertTrue(Mood.BUBBLES !in year(guitarOnly))
+        assertEquals(year(AppSettings()), year(all.copy(pastimesAway = Pastime.entries.toSet())))
+        // Whoever buys nothing keeps the days as they were.
+        assertEquals(day(AppSettings()), day(all.copy(pastimesAway = Pastime.entries.toSet())))
     }
 
     @Test fun `the day bar goes from clock-in to clock-out and no further`() {

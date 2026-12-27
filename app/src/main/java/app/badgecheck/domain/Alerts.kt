@@ -40,6 +40,9 @@ data class AppSettings(
     /** Bought with nuggets; the [hidden] ones are put away. */
     val owned: Set<Decoration> = emptySet(),
     val hidden: Set<Decoration> = emptySet(),
+    /** Bought with nuggets too; those put away are left out of the rotation. */
+    val pastimes: Set<Pastime> = emptySet(),
+    val pastimesAway: Set<Pastime> = emptySet(),
     val lavaColor: LavaColor = LavaColor.PINK,
     /** Whether the mascot reminds to drink, between the two times. */
     val water: Boolean = false,

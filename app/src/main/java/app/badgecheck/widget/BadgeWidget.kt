@@ -224,6 +224,8 @@ private fun Mascot(mood: Mood, look: MascotLook, animated: Boolean, height: Dp, 
         Mood.DRAWING -> R.array.mascot_drawing_layouts to R.array.mascot_drawing_0
         Mood.BOOK -> R.array.mascot_book_layouts to R.array.mascot_book_0
         Mood.HEADPHONES -> R.array.mascot_headphones_layouts to R.array.mascot_headphones_0
+        Mood.GUITAR -> R.array.mascot_guitar_layouts to R.array.mascot_guitar_0
+        Mood.BUBBLES -> R.array.mascot_bubbles_layouts to R.array.mascot_bubbles_0
         Mood.NIGHT ->
             if (withSky) R.array.mascot_sleep_layouts to R.array.mascot_sleep_0
             else R.array.mascot_night_layouts to R.array.mascot_night_0
@@ -240,7 +242,7 @@ internal fun MascotFigure(look: MascotLook, art: Int, animated: Boolean, height:
 
 /** Columns to the right of the classic mascot's, where this one holds the same things: left behind, they must not jump. */
 internal fun MascotForm.shift(mood: Mood): Int = when {
-    this == MascotForm.CLASSIC || mood == Mood.HEADPHONES -> 0
+    this == MascotForm.CLASSIC || mood == Mood.HEADPHONES || mood == Mood.BUBBLES -> 0
     mood == Mood.BALL -> -1
     else -> 1
 }
@@ -258,6 +260,8 @@ internal fun leftBehind(mood: Mood, form: MascotForm): Pair<Int?, Int>? = when (
         MascotForm.CLASSIC -> R.layout.mascot_left_motion_headphones to R.drawable.mascot_left_headphones
         MascotForm.OCTOPUS -> R.layout.mascot_left_motion_headphones_octopus to R.drawable.mascot_left_headphones_octopus
     }
+    Mood.GUITAR -> R.layout.mascot_left_motion_guitar to R.drawable.mascot_left_guitar
+    Mood.BUBBLES -> R.layout.mascot_left_motion_bubbles to R.drawable.mascot_left_bubbles
     Mood.GREETING, Mood.PARTY, Mood.NIGHT -> null
 }
 

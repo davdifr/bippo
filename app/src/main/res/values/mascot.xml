@@ -836,4 +836,100 @@
         <item>@layout/mascot_octopus_drink_patches</item>
         <item>@layout/mascot_octopus_drink_mask</item>
     </array>
+    <array name="mascot_guitar_0">
+        <item>@drawable/mascot_guitar_0_plain</item>
+        <item>@drawable/mascot_guitar_0_ears</item>
+        <item>@drawable/mascot_guitar_0_belly</item>
+        <item>@drawable/mascot_guitar_0_stripes</item>
+        <item>@drawable/mascot_guitar_0_patches</item>
+        <item>@drawable/mascot_guitar_0_mask</item>
+        <item>@drawable/mascot_octopus_guitar_0_plain</item>
+        <item>@drawable/mascot_octopus_guitar_0_tips</item>
+        <item>@drawable/mascot_octopus_guitar_0_patches</item>
+        <item>@drawable/mascot_octopus_guitar_0_mask</item>
+    </array>
+    <array name="mascot_guitar_3">
+        <item>@drawable/mascot_guitar_3_plain</item>
+        <item>@drawable/mascot_guitar_3_ears</item>
+        <item>@drawable/mascot_guitar_3_belly</item>
+        <item>@drawable/mascot_guitar_3_stripes</item>
+        <item>@drawable/mascot_guitar_3_patches</item>
+        <item>@drawable/mascot_guitar_3_mask</item>
+        <item>@drawable/mascot_octopus_guitar_3_plain</item>
+        <item>@drawable/mascot_octopus_guitar_3_tips</item>
+        <item>@drawable/mascot_octopus_guitar_3_patches</item>
+        <item>@drawable/mascot_octopus_guitar_3_mask</item>
+    </array>
+    <array name="mascot_guitar">
+        <item>@drawable/mascot_guitar_plain</item>
+        <item>@drawable/mascot_guitar_ears</item>
+        <item>@drawable/mascot_guitar_belly</item>
+        <item>@drawable/mascot_guitar_stripes</item>
+        <item>@drawable/mascot_guitar_patches</item>
+        <item>@drawable/mascot_guitar_mask</item>
+        <item>@drawable/mascot_octopus_guitar_plain</item>
+        <item>@drawable/mascot_octopus_guitar_tips</item>
+        <item>@drawable/mascot_octopus_guitar_patches</item>
+        <item>@drawable/mascot_octopus_guitar_mask</item>
+    </array>
+    <array name="mascot_guitar_layouts">
+        <item>@layout/mascot_guitar_plain</item>
+        <item>@layout/mascot_guitar_ears</item>
+        <item>@layout/mascot_guitar_belly</item>
+        <item>@layout/mascot_guitar_stripes</item>
+        <item>@layout/mascot_guitar_patches</item>
+        <item>@layout/mascot_guitar_mask</item>
+        <item>@layout/mascot_octopus_guitar_plain</item>
+        <item>@layout/mascot_octopus_guitar_tips</item>
+        <item>@layout/mascot_octopus_guitar_patches</item>
+        <item>@layout/mascot_octopus_guitar_mask</item>
+    </array>
+    <array name="mascot_bubbles_0">
+        <item>@drawable/mascot_bubbles_0_plain</item>
+        <item>@drawable/mascot_bubbles_0_ears</item>
+        <item>@drawable/mascot_bubbles_0_belly</item>
+        <item>@drawable/mascot_bubbles_0_stripes</item>
+        <item>@drawable/mascot_bubbles_0_patches</item>
+        <item>@drawable/mascot_bubbles_0_mask</item>
+        <item>@drawable/mascot_octopus_bubbles_0_plain</item>
+        <item>@drawable/mascot_octopus_bubbles_0_tips</item>
+        <item>@drawable/mascot_octopus_bubbles_0_patches</item>
+        <item>@drawable/mascot_octopus_bubbles_0_mask</item>
+    </array>
+    <array name="mascot_bubbles_3">
+        <item>@drawable/mascot_bubbles_3_plain</item>
+        <item>@drawable/mascot_bubbles_3_ears</item>
+        <item>@drawable/mascot_bubbles_3_belly</item>
+        <item>@drawable/mascot_bubbles_3_stripes</item>
+        <item>@drawable/mascot_bubbles_3_patches</item>
+        <item>@drawable/mascot_bubbles_3_mask</item>
+        <item>@drawable/mascot_octopus_bubbles_3_plain</item>
+        <item>@drawable/mascot_octopus_bubbles_3_tips</item>
+        <item>@drawable/mascot_octopus_bubbles_3_patches</item>
+        <item>@drawable/mascot_octopus_bubbles_3_mask</item>
+    </array>
+    <array name="mascot_bubbles">
+        <item>@drawable/mascot_bubbles_plain</item>
+        <item>@drawable/mascot_bubbles_ears</item>
+        <item>@drawable/mascot_bubbles_belly</item>
+        <item>@drawable/mascot_bubbles_stripes</item>
+        <item>@drawable/mascot_bubbles_patches</item>
+        <item>@drawable/mascot_bubbles_mask</item>
+        <item>@drawable/mascot_octopus_bubbles_plain</item>
+        <item>@drawable/mascot_octopus_bubbles_tips</item>
+        <item>@drawable/mascot_octopus_bubbles_patches</item>
+        <item>@drawable/mascot_octopus_bubbles_mask</item>
+    </array>
+    <array name="mascot_bubbles_layouts">
+        <item>@layout/mascot_bubbles_plain</item>
+        <item>@layout/mascot_bubbles_ears</item>
+        <item>@layout/mascot_bubbles_belly</item>
+        <item>@layout/mascot_bubbles_stripes</item>
+        <item>@layout/mascot_bubbles_patches</item>
+        <item>@layout/mascot_bubbles_mask</item>
+        <item>@layout/mascot_octopus_bubbles_plain</item>
+        <item>@layout/mascot_octopus_bubbles_tips</item>
+        <item>@layout/mascot_octopus_bubbles_patches</item>
+        <item>@layout/mascot_octopus_bubbles_mask</item>
+    </array>
 </resources>
